@@ -2,6 +2,14 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v0.3.1 - 2026-11-28
+#### Chores
+- (**cog**) allow dependabot dev scope and sync package version on bump - (e37f9ff) - dcog989
+- (**deps**) bump astral-sh/setup-uv from 10.3.3 to 10.4.0 - (37e71f8) - dependabot[bot]
+- (**deps-dev**) bump types-pyyaml in /src/dicmerge in the tooling group - (0bf4792) - dependabot[bot]
+
+- - -
+
 ## v0.3.0 - 2026-11-21
 #### Features
 - (**dicmerge**) add a build recipe - (fd5c31c) - dcog989
