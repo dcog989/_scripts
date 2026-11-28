@@ -1,54 +1,110 @@
+# --- just conventions ---------------------------------------------------------------
+# - One runner per repo: no Makefile; scripts stay in package.json/Cargo.toml; CI calls `just`, never the tool underneath.
+# - Same recipe names everywhere; add a recipe instead of typing the raw tool.
+# - Stages exist where the project has them; a missing stage is exempt, lint and format never.
+# - `install` is the only `sudo` recipe. Optional: dev, run, package, clean, update, release.
+# - check mirrors CI, lockfiles included (`cargo test --locked`, `bun install --frozen-lockfile`); jobs may narrow it to `just lint` / `just test`.
+# - Forwarding recipes are one body line, never the script body; cross-directory work lives here, not in a `package.json` script that `cd`s away.
+# - Recipes hold only unguessable knowledge: flags, ordering, env vars, install prefixes, tool versions; not a `cargo build` alias.
+# - POSIX `sh` unless fish is needed; no secrets, no network in `check`, no system mutation outside `install`.
+# - No recipe installs or downloads tools: call them from PATH; CI pins and installs them.
+# - CI jobs that lack a tool narrow `check`, never add an install step to a recipe.
+# - Hooks pass file lists to `*-staged` and argument recipes.
+# - Edit this header in `~/Projects/.scaffold/template/_lang_root/*/justfile.jinja` first, then the repos.
+# --- end just conventions -----------------------------------------------------------
+
+#----------------------------------------------------------------------
 # The Python project lives in src/dicmerge; its recipes run there.
 dir := "src/dicmerge"
 
-# Verify the repo: lint, format check and tests.
+#----------------------------------------------------------------------
+# Verify the repo: lint, format check, tests, scripts, workflows and build.
 default: check
 
-# Lint, format check and tests.
-check: lint format-check test
+#----------------------------------------------------------------------
+# Wheel and sdist into src/dicmerge/dist (also attached to GitHub releases).
+build:
+    cd {{ dir }} && uv build
 
-# Ruff lint and mypy types.
-lint:
-    cd {{dir}} && uv run --locked ruff check src tests
-    cd {{dir}} && uv run --locked mypy src/
+#----------------------------------------------------------------------
+# Print the changelog for a tag (`just changelog v1.2.3`).
+changelog at:
+    cog changelog --at {{ at }}
 
-# Fail if anything needs formatting.
-format-check:
-    cd {{dir}} && uv run --locked ruff format --check src tests
+#----------------------------------------------------------------------
+# Lint, format check, tests, scripts, workflows and build.
+check: check-release workflows
 
+#----------------------------------------------------------------------
+# Everything a release publishes; workflow lint is a pull-request check.
+check-release: lint format-check test shell build
+
+#----------------------------------------------------------------------
+# Remove build, coverage and tool artifacts. Sources and uv's cache are untouched.
+clean:
+    # shortcut: known artifact paths; extend when a new tool writes elsewhere.
+    rm -rf dist build htmlcov coverage {{ dir }}/dist {{ dir }}/build {{ dir }}/htmlcov {{ dir }}/coverage
+    find . -path ./.git -prune -o -type f \( -name coverage.xml -o -name '.coverage*' \) -exec rm -f {} +
+    find . -type d \( -name .venv -o -name __pycache__ -o -name .ruff_cache -o -name .mypy_cache -o -name .pytest_cache -o -name '*.egg-info' \) -prune -exec rm -rf {} +
+
+#----------------------------------------------------------------------
+# Verify commit messages in a range (`just commits origin/main..HEAD`).
+commits range="origin/main..HEAD":
+    cog check {{ range }}
+
+#----------------------------------------------------------------------
 # Rewrite formatting.
 format:
-    cd {{dir}} && uv run ruff format src tests
+    cd {{ dir }} && uv run --locked ruff format src tests ../music
+    just --fmt
 
-# Run the dicmerge test suite.
-test:
-    cd {{dir}} && uv run --locked pytest
+#----------------------------------------------------------------------
+# Fail if anything needs formatting.
+format-check:
+    cd {{ dir }} && uv run --locked ruff format --check src tests ../music
+    just --fmt --check
 
-# Refresh the dicmerge lockfile to the latest allowed versions.
-update:
-    cd {{dir}} && uv lock --upgrade
+#----------------------------------------------------------------------
+# Create or refresh the dicmerge environment.
+init:
+    cd {{ dir }} && uv sync --all-groups --locked
 
-# Wheel and sdist into src/dicmerge/dist.
-build:
-    cd {{dir}} && uv build
+#----------------------------------------------------------------------
+# Ruff lint (dicmerge and music) and mypy types.
+lint:
+    cd {{ dir }} && uv run --locked ruff check src tests ../music
+    cd {{ dir }} && uv run --locked mypy src/
 
-# Bump the version from conventional commits and tag it.
+#----------------------------------------------------------------------
+# Bump, commit, tag and push the version from conventional commits.
 release:
     cog bump --auto
 
+#----------------------------------------------------------------------
 # Run dicmerge from source.
 run:
-    cd {{dir}} && uv run dicmerge
+    cd {{ dir }} && uv run dicmerge
 
-# Create or refresh the dicmerge environment.
-init:
-    cd {{dir}} && uv sync
-
-# Syntax-check every shell and fish script.
+#----------------------------------------------------------------------
+# Syntax-check and lint every shell and fish script.
 shell:
-    bash -n src/*.sh
-    fish -n src/*.fish
+    # shortcut: hidden directories are pruned; add -prune entries for non-hidden build output.
+    find src -name '.*' -prune -o -type f -name '*.sh' -exec bash -n {} \;
+    find src -name '.*' -prune -o -type f -name '*.fish' -exec fish -n {} \;
+    find src -name '.*' -prune -o -type f -name '*.fish' -exec fish_indent --check {} +
 
-# Print the changelog for a tag (`just changelog v1.2.3`).
-changelog at:
-    cog changelog --at {{at}}
+#----------------------------------------------------------------------
+# Run the dicmerge test suite.
+test:
+    cd {{ dir }} && uv run --locked pytest
+
+#----------------------------------------------------------------------
+# Refresh the dicmerge lockfile to the latest allowed versions.
+update:
+    cd {{ dir }} && uv lock --upgrade
+
+#----------------------------------------------------------------------
+# Lint workflows with actionlint and zizmor (auditor persona).
+workflows:
+    actionlint
+    zizmor --offline --persona=auditor .github/workflows

@@ -25,9 +25,18 @@ from mutagen.id3 import ID3
 DEFAULT_SOURCE = Path("/mnt/data/Music")
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".ogg", ".opus", ".m4a"}
 DATE_KEYS = {
-    "tdrc", "tyer", "tdor", "tdrl",
-    "date", "year", "originaldate", "originalyear", "origyear",
-    "releasedate", "release date", "©day",
+    "tdrc",
+    "tyer",
+    "tdor",
+    "tdrl",
+    "date",
+    "year",
+    "originaldate",
+    "originalyear",
+    "origyear",
+    "releasedate",
+    "release date",
+    "©day",
 }
 YEAR = re.compile(r"(?<!\d)\d{4}(?!\d)")
 
@@ -53,7 +62,7 @@ def scan(path: Path) -> tuple[list[tuple[str, list[str], list[str]]], list[tuple
             return [], [], None
         changes = []
         skipped = []
-        for key in audio.tags.keys():
+        for key in audio.tags:
             if not is_date_key(key):
                 continue
             frame = audio.tags[key]
@@ -125,7 +134,7 @@ def main() -> int:
 
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = pool.map(scan, paths)
-        for path, (changes, bad, error) in zip(paths, results):
+        for path, (changes, bad, error) in zip(paths, results, strict=True):
             if album != path.parent:
                 flush()
                 album = path.parent
@@ -145,9 +154,15 @@ def main() -> int:
     flush()
 
     if args.fix:
-        print(f"\n{album_count} album(s), {total_tracks} track(s) to normalize, {fixed} fixed, {fields} field(s) skipped, {len(errors)} error(s)")
+        print(
+            f"\n{album_count} album(s), {total_tracks} track(s) to normalize, "
+            f"{fixed} fixed, {fields} field(s) skipped, {len(errors)} error(s)"
+        )
     else:
-        print(f"\n{album_count} album(s), {total_tracks} track(s) to normalize, {fields} field(s) skipped, {len(errors)} error(s), nothing written")
+        print(
+            f"\n{album_count} album(s), {total_tracks} track(s) to normalize, "
+            f"{fields} field(s) skipped, {len(errors)} error(s), nothing written"
+        )
     for error in errors:
         print(f"error: {error}", file=sys.stderr)
     return 1 if errors else 0

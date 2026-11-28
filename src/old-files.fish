@@ -11,7 +11,7 @@
 # `dir` defaults to the current directory and `days` to 90. A numeric argument
 # is taken as the age limit; any other argument as the base.
 function old-files --description 'List files not touched for N days'
-    argparse 'd' -- $argv; or return 2
+    argparse d -- $argv; or return 2
 
     set -l base .
     set -l days 90

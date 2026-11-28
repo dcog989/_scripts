@@ -1,0 +1,10 @@
+# Standalone music CLIs, not part of the dicmerge package.
+target-version = "py310"
+line-length = 120
+
+[lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "ANN", "PERF", "SIM", "RUF", "S"]
+
+[lint.per-file-ignores]
+# External tools are resolved on PATH and every argument list is fixed.
+"*.py" = ["S603", "S607"]

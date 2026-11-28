@@ -31,7 +31,7 @@ from pathlib import Path
 DESCRIPTION = "Cap a FLAC library at 16-bit / 48 kHz, keeping the rate family"
 DEFAULT_SOURCE = Path("/mnt/data/Music")
 DEFAULT_TARGET = Path("/mnt/data/Music-48k")
-DEFAULT_JOB_LIST = Path("/tmp/opencode/flac-conversion-jobs.tsv")
+DEFAULT_JOB_LIST = Path("/tmp/opencode/flac-conversion-jobs.tsv")  # noqa: S108
 
 RATE_CAP = 48000
 BITS_CAP = 16
@@ -156,11 +156,7 @@ def describe_file(path: Path) -> str:
     if len(head) > 1 and head[:1] == b"\xff" and head[1] & 0xE0 == 0xE0:
         return "MPEG audio"
     printable = all(32 <= byte < 127 for byte in head[:4])
-    return (
-        f"{head[:4]!r} text-ish header"
-        if printable
-        else f"unrecognised header {head[:4]!r}"
-    )
+    return f"{head[:4]!r} text-ish header" if printable else f"unrecognised header {head[:4]!r}"
 
 
 def normalise_tags(tags: list[tuple[str, str]]) -> set[str]:
@@ -329,11 +325,7 @@ def scan(
     mix: collections.Counter[tuple[int, int]] = collections.Counter()
     tagged: list[tuple[Path, int]] = []
 
-    files = [
-        path
-        for path in sorted(source.rglob("*"))
-        if path.is_file() and path.suffix.lower() == ".flac"
-    ]
+    files = [path for path in sorted(source.rglob("*")) if path.is_file() and path.suffix.lower() == ".flac"]
 
     def inspect(path: Path) -> tuple[Path, StreamInfo | None, int, str | None]:
         try:
@@ -402,9 +394,7 @@ def keeps_rate_and_depth(entry: Entry) -> bool:
 def build_command(entry: Entry, temporary: Path) -> list[str]:
     stages: list[str] = []
     if entry.rate != entry.current.rate:
-        stages.append(
-            f"aresample=resampler=soxr:precision={SOXR_PRECISION}:osr={entry.rate}"
-        )
+        stages.append(f"aresample=resampler=soxr:precision={SOXR_PRECISION}:osr={entry.rate}")
     if entry.bits < entry.current.bits:
         # second stage: no rate change, so this only converts format, with dither
         stages.append(f"aresample=osf=s16:dither_method={DITHER_METHOD}")
@@ -561,12 +551,10 @@ def decoded_pcm_hash(path: Path) -> str | None:
         "-map", "0:a", "-f", "s16le", "-acodec", "pcm_s16le", "-",
     ]
     # fmt: on
-    digest = hashlib.md5()
+    digest = hashlib.md5()  # noqa: S324 - content key, never a security hash
     seen = False
     # streamed, so a long track is never held in memory whole
-    with subprocess.Popen(
-        command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
-    ) as proc:
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
         for chunk in iter(lambda: proc.stdout.read(HASH_CHUNK_BYTES), b""):
             digest.update(chunk)
             seen = True
@@ -583,11 +571,7 @@ def decode_failure(path: Path) -> str | None:
     )
     if result.returncode == 0:
         return None
-    lines = [
-        line.strip()
-        for line in ((result.stderr or "") + (result.stdout or "")).splitlines()
-        if line.strip()
-    ]
+    lines = [line.strip() for line in ((result.stderr or "") + (result.stdout or "")).splitlines() if line.strip()]
     return lines[0] if lines else "decoder exited non-zero"
 
 
@@ -615,10 +599,7 @@ def check_output(entry: Entry, target_root: Path) -> tuple[list[str], list[str]]
             f"expected {entry.rate} Hz/{entry.bits} bit/{entry.current.channels} ch"
         )
     expected = expected_samples(entry)
-    if (
-        entry.current.samples
-        and abs(info.samples - expected) > LENGTH_TOLERANCE_SAMPLES
-    ):
+    if entry.current.samples and abs(info.samples - expected) > LENGTH_TOLERANCE_SAMPLES:
         problems.append(
             f"wrong length: {target} has {info.samples} samples, expected "
             f"{expected} from {entry.current.samples} at "
@@ -629,8 +610,7 @@ def check_output(entry: Entry, target_root: Path) -> tuple[list[str], list[str]]
     expected_tags = normalise_tags(source_tags(entry.source))
     if source_pictures != target_pictures:
         problems.append(
-            f"cover art changed: {target} has pictures of {target_pictures} bytes, "
-            f"source has {source_pictures}"
+            f"cover art changed: {target} has pictures of {target_pictures} bytes, source has {source_pictures}"
         )
     if expected_tags != target_tags:
         missing = sorted(expected_tags - target_tags)
@@ -649,28 +629,18 @@ def check_output(entry: Entry, target_root: Path) -> tuple[list[str], list[str]]
         if source_peak is None or target_peak is None:
             problems.append(f"could not measure level: {target}")
         elif abs(source_peak - target_peak) > LEVEL_TOLERANCE_DB:
-            problems.append(
-                f"level changed: {target} peaks at {target_peak:g} dB, "
-                f"source at {source_peak:g} dB"
-            )
+            problems.append(f"level changed: {target} peaks at {target_peak:g} dB, source at {source_peak:g} dB")
         if target_peak is not None and target_peak >= CLIP_PEAK_DB:
-            warnings.append(
-                f"possible clipping: {target} has samples at full scale "
-                f"({abs(target_peak):g} dB)"
-            )
+            warnings.append(f"possible clipping: {target} has samples at full scale ({abs(target_peak):g} dB)")
     else:
         # only the ID3v2 wrapper changed, so the audio must decode identically
         source_hash = decoded_pcm_hash(entry.source)
         if source_hash is not None and source_hash != decoded_pcm_hash(target):
-            problems.append(
-                f"audio changed: {target} does not decode identically to its source"
-            )
+            problems.append(f"audio changed: {target} does not decode identically to its source")
     return problems, warnings
 
 
-def verify(
-    entries: list[Entry], target_root: Path, jobs: int
-) -> tuple[list[str], list[str], int]:
+def verify(entries: list[Entry], target_root: Path, jobs: int) -> tuple[list[str], list[str], int]:
     problems: list[str] = []
     warnings: list[str] = []
     failing = 0
@@ -772,9 +742,7 @@ def report_problems(problems: list[tuple[Path, str]], source: Path) -> None:
         f"\ncould not read {plural(len(problems), 'file')} in {folders} folders:",
         file=sys.stderr,
     )
-    for (folder, reason), count in sorted(
-        groups.items(), key=lambda item: (-item[1], item[0][0])
-    ):
+    for (folder, reason), count in sorted(groups.items(), key=lambda item: (-item[1], item[0][0])):
         print(f"  {plural(count, 'file'):>9}  {folder}  -- {reason}", file=sys.stderr)
 
 
@@ -794,8 +762,7 @@ def report_tagged(tagged: list[tuple[Path, int]], source: Path) -> None:
         lengths = sorted(set(by_folder[folder]))
         span = f"{lengths[0]}" if len(lengths) == 1 else f"{lengths[0]}-{lengths[-1]}"
         print(
-            f"  {plural(len(by_folder[folder]), 'file'):>9}  {folder}"
-            f"  -- ID3v2 tag of {span} bytes",
+            f"  {plural(len(by_folder[folder]), 'file'):>9}  {folder}  -- ID3v2 tag of {span} bytes",
             file=sys.stderr,
         )
 
@@ -804,9 +771,7 @@ def report_mix(mix: collections.Counter[tuple[int, int]]) -> None:
     if not mix:
         return
     print(f"{'rate':>8} {'bits':>4} {'files':>7}")
-    for (rate, bits), count in sorted(
-        mix.items(), key=lambda item: (-item[0][0], -item[0][1])
-    ):
+    for (rate, bits), count in sorted(mix.items(), key=lambda item: (-item[0][0], -item[0][1])):
         print(f"{rate:>8} {bits:>4} {count:>7}")
 
 
@@ -838,13 +803,9 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[common],
         help="report the rate/bit-depth mix and write the job list",
     )
-    convert_parser = modes.add_parser(
-        "convert", parents=[common], help="transcode the job list into the target tree"
-    )
+    convert_parser = modes.add_parser("convert", parents=[common], help="transcode the job list into the target tree")
     convert_parser.add_argument("--dry-run", action="store_true")
-    modes.add_parser(
-        "verify", parents=[common], help="check every output against its source"
-    )
+    modes.add_parser("verify", parents=[common], help="check every output against its source")
     move_parser = modes.add_parser(
         "move",
         parents=[common],
@@ -876,15 +837,8 @@ def main(argv: list[str] | None = None) -> int:
         report_tagged(tagged, args.source)
         write_job_list(args.job_list, entries)
         total = sum(mix.values())
-        excluded = (
-            f" ({plural(len(problems), 'file')} unreadable, excluded)"
-            if problems
-            else ""
-        )
-        print(
-            f"\n{len(entries)}/{total} readable files need conversion"
-            f"{excluded} -> {args.job_list}"
-        )
+        excluded = f" ({plural(len(problems), 'file')} unreadable, excluded)" if problems else ""
+        print(f"\n{len(entries)}/{total} readable files need conversion{excluded} -> {args.job_list}")
         return 0
 
     if not args.job_list.exists():
@@ -911,8 +865,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.mode == "move":
         print(
-            f"moving {plural(len(entries), 'output')} over {args.source} "
-            f"({args.jobs} workers)",
+            f"moving {plural(len(entries), 'output')} over {args.source} ({args.jobs} workers)",
             file=sys.stderr,
         )
         counts, notes = move(entries, target, args.jobs, args.dry_run)

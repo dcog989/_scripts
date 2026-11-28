@@ -23,7 +23,7 @@ function last-installed --description 'Colourised tail of pacman transactions wi
     set -l repo_file
     if command -q pacman
         set repo_tmp (mktemp)
-        pacman -Sl 2>/dev/null | awk '{print $1, $2}' > $repo_tmp
+        pacman -Sl 2>/dev/null | awk '{print $1, $2}' >$repo_tmp
         test -s "$repo_tmp"; and set repo_file $repo_tmp
     end
 
