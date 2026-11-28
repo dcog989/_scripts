@@ -5,11 +5,18 @@ tag_prefix = "v"
 # cog creates lightweight tags, so --follow-tags would not push the release tag.
 post_bump_hooks = ["git push", "git push origin v{{version}}"]
 
+pre_bump_hooks = [
+    # The tag is the source of truth for the package version; release.yml publishes what this file says.
+    "sed -i 's/^__version__ = \".*\"/__version__ = \"{{version}}\"/' src/dicmerge/src/dicmerge/__init__.py && grep -q '^__version__ = \"{{version}}\"' src/dicmerge/src/dicmerge/__init__.py",
+]
+
 # Allowed scopes: script or subsystem touched by the commit.
 scopes = [
     "big-files",
     "cog",
     "deps",
+    # Dependabot uses a separate scope for dev dependencies.
+    "deps-dev",
     "dicmerge",
     "file-scans",
     "flac-conversion",
