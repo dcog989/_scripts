@@ -6,54 +6,54 @@ tag_prefix = "v"
 post_bump_hooks = ["git push", "git push origin v{{version}}"]
 
 pre_bump_hooks = [
-    # Fail before the bump if main diverged; the push hooks would otherwise strand the tag.
-    "git fetch --quiet origin main && git merge-base --is-ancestor origin/main HEAD",
-    "just check",
-    # The tag is the source of truth for the package version; release.yml publishes what this file says.
-    "sed -i 's/^__version__ = \".*\"/__version__ = \"{{version}}\"/' src/dicmerge/src/dicmerge/__init__.py && grep -q '^__version__ = \"{{version}}\"' src/dicmerge/src/dicmerge/__init__.py",
+  # Fail before the bump if main diverged; the push hooks would otherwise strand the tag.
+  "git fetch --quiet origin main && git merge-base --is-ancestor origin/main HEAD",
+  "just check",
+  # The tag is the source of truth for the package version; release.yml publishes what this file says.
+  "sed -i 's/^__version__ = \".*\"/__version__ = \"{{version}}\"/' src/dicmerge/src/dicmerge/__init__.py && grep -q '^__version__ = \"{{version}}\"' src/dicmerge/src/dicmerge/__init__.py",
 ]
 
 # Allowed scopes: script or subsystem touched by the commit.
 scopes = [
-    "big-files",
-    "cog",
-    "deps",
-    # Dependabot uses a separate scope for dev dependencies.
-    "deps-dev",
-    "dicmerge",
-    "file-scans",
-    "flac-conversion",
-    "git-maintenance",
-    "health-check",
-    "install-apps",
-    "lact-gaming",
-    "last-installed",
-    "long-files",
-    "music",
-    "old-files",
-    "opencode-maintenance",
-    "opencode-update",
-    "readme",
-    "refresh",
-    "release",
-    "repoclean",
-    "repository-clean",
-    "scripts",
-    "stale",
-    "update-opencode",
-    "version",
-    # Legacy: one historical commit used two scopes at once; kept so cog check stays green.
-    "big-files,long-files",
+  "big-files",
+  "cog",
+  "deps",
+  # Dependabot uses a separate scope for dev dependencies.
+  "deps-dev",
+  "dicmerge",
+  "file-scans",
+  "flac-conversion",
+  "git-maintenance",
+  "health-check",
+  "install-apps",
+  "lact-gaming",
+  "last-installed",
+  "long-files",
+  "music",
+  "old-files",
+  "opencode-maintenance",
+  "opencode-update",
+  "readme",
+  "refresh",
+  "release",
+  "repoclean",
+  "repository-clean",
+  "scripts",
+  "stale",
+  "update-opencode",
+  "version",
+  # Legacy: one historical commit used two scopes at once; kept so cog check stays green.
+  "big-files,long-files",
 ]
 
 [commit_types]
-feat     = { changelog_title = "Features" }
-fix      = { changelog_title = "Bug Fixes" }
-perf     = { changelog_title = "Performance" }
+feat = { changelog_title = "Features" }
+fix = { changelog_title = "Bug Fixes" }
+perf = { changelog_title = "Performance" }
 refactor = { changelog_title = "Refactoring" }
-docs     = { changelog_title = "Documentation" }
-chore    = { changelog_title = "Chores" }
-ci       = { changelog_title = "CI" }
+docs = { changelog_title = "Documentation" }
+chore = { changelog_title = "Chores" }
+ci = { changelog_title = "CI" }
 
 [changelog]
 path = "CHANGELOG.md"

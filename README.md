@@ -173,7 +173,7 @@ BACKUP=1 SESSION_MAX_AGE_DAYS=60 ASSUME_YES=1 DO_VACUUM=1 opencode-maintenance  
 All are environment variables; none are command-line flags.
 
 | Variable               | Default                                                  | Effect                                                                                                                                                         |
-| ---                    | ---                                                      | ---                                                                                                                                                            |
+| ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BACKUP`               | prompt (`Y`); `1` when unattended or under `DRY_RUN`     | Gzipped DB backup before any write. A failed backup aborts the run.                                                                                            |
 | `BACKUP_DIR`           | `~/Downloads`                                            | Where `opencode-db-<date>.db.gz` goes.                                                                                                                         |
 | `BACKUP_KEEP`          | `3`                                                      | Newest backups kept; older ones deleted after each successful backup.                                                                                          |

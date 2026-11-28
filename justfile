@@ -53,6 +53,22 @@ commits range="origin/main..HEAD":
     cog check {{ range }}
 
 #----------------------------------------------------------------------
+# Report which tools the recipes need are missing.
+doctor:
+    #!/bin/sh
+    set -u
+    missing=0
+    for tool in actionlint bash cog fish git just shellcheck uv zizmor; do
+        if command -v "$tool" >/dev/null 2>&1; then
+            printf 'ok      %s\n' "$tool"
+        else
+            printf 'MISSING %s\n' "$tool"
+            missing=1
+        fi
+    done
+    exit "$missing"
+
+#----------------------------------------------------------------------
 # Rewrite formatting.
 format:
     cd {{ dir }} && uv run --locked ruff format src tests ../music
@@ -89,6 +105,7 @@ run:
 # Syntax-check and lint every shell and fish script.
 shell:
     # shortcut: hidden directories are pruned; add -prune entries for non-hidden build output.
+    find src -name '.*' -prune -o -type f -name '*.sh' -exec shellcheck {} +
     find src -name '.*' -prune -o -type f -name '*.sh' -exec bash -n {} \;
     find src -name '.*' -prune -o -type f -name '*.fish' -exec fish -n {} \;
     find src -name '.*' -prune -o -type f -name '*.fish' -exec fish_indent --check {} +

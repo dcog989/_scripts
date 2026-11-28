@@ -3,9 +3,9 @@ name: dicmerge CI
 on:
   push:
     branches: ["main"]
-    paths: ["src/dicmerge/**", ".github/workflows/dicmerge-ci.yml"]
+    paths: ["src/dicmerge/**", "justfile", ".github/workflows/dicmerge-ci.yml"]
   pull_request:
-    paths: ["src/dicmerge/**", ".github/workflows/dicmerge-ci.yml"]
+    paths: ["src/dicmerge/**", "justfile", ".github/workflows/dicmerge-ci.yml"]
 
 permissions:
   contents: read
@@ -22,6 +22,7 @@ jobs:
   lint:
     name: Lint & typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,6 +42,7 @@ jobs:
   test:
     name: Test (coverage gate)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
