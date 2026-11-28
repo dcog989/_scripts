@@ -6,6 +6,9 @@ tag_prefix = "v"
 post_bump_hooks = ["git push", "git push origin v{{version}}"]
 
 pre_bump_hooks = [
+    # Fail before the bump if main diverged; the push hooks would otherwise strand the tag.
+    "git fetch --quiet origin main && git merge-base --is-ancestor origin/main HEAD",
+    "just check",
     # The tag is the source of truth for the package version; release.yml publishes what this file says.
     "sed -i 's/^__version__ = \".*\"/__version__ = \"{{version}}\"/' src/dicmerge/src/dicmerge/__init__.py && grep -q '^__version__ = \"{{version}}\"' src/dicmerge/src/dicmerge/__init__.py",
 ]
@@ -32,6 +35,7 @@ scopes = [
     "opencode-update",
     "readme",
     "refresh",
+    "release",
     "repoclean",
     "repository-clean",
     "scripts",
