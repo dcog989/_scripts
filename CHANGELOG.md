@@ -3,6 +3,16 @@
 Version history of notable project changes, using [conventional commits](https://www.conventionalcommits.org/):
 
 - - -
+## v0.4.0 - 2026-11-28
+#### CI
+- (**scripts**) sync scaffold workflows and enable shellcheck - (aa14d87) - dcog989
+- pin remaining workflow actions and restore pre-bump checks - (45ce713) - dcog989
+#### Chores
+- (**scripts**) restore the full justfile and make its checks pass - (66bb165) - dcog989
+- updates - (5966675) - dcog989
+
+- - -
+
 ## v0.3.1 - 2026-11-28
 #### Chores
 - (**cog**) allow dependabot dev scope and sync package version on bump - (e37f9ff) - dcog989
