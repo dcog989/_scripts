@@ -1,4 +1,8 @@
 #:schema https://docs.cocogitto.io/cog-schema.json
+# ------------------------------------------------------------------------------
+# Cocogitto: https://docs.cocogitto.io
+# Run `cog install-hook commit-msg` once per clone; .git/hooks is not cloned.
+# ------------------------------------------------------------------------------
 
 ignore_merge_commits = true
 tag_prefix = "v"
