@@ -1,15 +1,16 @@
-# Cocogitto: https://docs.cocogitto.io
-# Install the commit-msg hook once per clone: cog install-hook commit-msg
+#:schema https://docs.cocogitto.io/cog-schema.json
+
 ignore_merge_commits = true
 tag_prefix = "v"
-# cog creates lightweight tags, so --follow-tags would not push the release tag.
-post_bump_hooks = ["git push", "git push origin v{{version}}"]
 
+# --follow-tags misses lightweight tags; one atomic push sends branch and tag.
+post_bump_hooks = ["git push --atomic origin $(git rev-parse --abbrev-ref HEAD) v{{version}}"]
+
+# Fail before tagging when main diverged; skipped until origin exists.
 pre_bump_hooks = [
-  # Fail before the bump if main diverged; the push hooks would otherwise strand the tag.
-  "git fetch --quiet origin main && git merge-base --is-ancestor origin/main HEAD",
+  "if git remote get-url origin >/dev/null 2>&1; then git fetch --quiet origin main && git merge-base --is-ancestor origin/main HEAD; fi",
   "just check",
-  # The tag is the source of truth for the package version; release.yml publishes what this file says.
+  # __version__ is the release's version source.
   "sed -i 's/^__version__ = \".*\"/__version__ = \"{{version}}\"/' src/dicmerge/src/dicmerge/__init__.py && grep -q '^__version__ = \"{{version}}\"' src/dicmerge/src/dicmerge/__init__.py",
 ]
 
@@ -46,18 +47,7 @@ scopes = [
   "big-files,long-files",
 ]
 
-[commit_types]
-feat = { changelog_title = "Features" }
-fix = { changelog_title = "Bug Fixes" }
-perf = { changelog_title = "Performance" }
-refactor = { changelog_title = "Refactoring" }
-docs = { changelog_title = "Documentation" }
-chore = { changelog_title = "Chores" }
-ci = { changelog_title = "CI" }
-
-[changelog]
-path = "CHANGELOG.md"
-
+# Run `cog install-hook commit-msg` once per clone; .git/hooks is not cloned.
 [git_hooks.commit-msg]
 script = """#!/bin/sh
 set -e
