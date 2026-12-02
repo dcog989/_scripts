@@ -255,7 +255,10 @@ function git-maintenance --description 'Safely optimize all git repos under a di
         set optimized (math $optimized + 1)
     end
 
-    set -l tail $dim"reclaimed: "$off$green(__gm_human $reclaimed_kb)$off
+    set -l reclaimed_color $green
+    test $reclaimed_kb -gt 0; or set reclaimed_color $dim
+    test $reclaimed_kb -lt 0; and set reclaimed_color $red
+    set -l tail $dim"reclaimed: "$off$reclaimed_color(__gm_human $reclaimed_kb)$off
     set -l counted optimized
     if test -n "$dry_run"
         set counted scanned
