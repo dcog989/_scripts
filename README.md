@@ -282,10 +282,11 @@ Every check goes through `just` at the repo root; `check` mirrors CI.
 
 | Command               | Effect                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------ |
-| `just` / `just check` | Lint, format check, tests, script syntax/lint, workflow lint and build — what CI runs.     |
+| `just` / `just check` | Lint, format check, tests, script tests, workflow lint and build — what CI runs.           |
 | `just lint`           | ruff (dicmerge and `src/music`) plus mypy.                                                 |
 | `just format`         | Apply ruff formatting and `just --fmt`; `format-check` reports without writing.            |
 | `just test`           | dicmerge pytest suite.                                                                     |
+| `just test-scripts`   | Behaviour tests for the shell scripts (`src/tests/`).                                      |
 | `just shell`          | `shellcheck`, `bash -n`, `fish -n` and `fish_indent --check` for every script under `src`. |
 | `just build`          | Wheel and sdist into `src/dicmerge/dist`.                                                  |
 | `just init`           | Create or refresh the dicmerge uv environment.                                             |

@@ -37,7 +37,7 @@ check: check-release workflows
 
 #----------------------------------------------------------------------
 # Everything a release publishes; workflow lint is a pull-request check.
-check-release: lint format-check test shell build
+check-release: lint format-check test test-scripts shell build
 
 #----------------------------------------------------------------------
 # Remove build, coverage and tool artifacts. Sources and uv's cache are untouched.
@@ -58,7 +58,7 @@ doctor:
     #!/bin/sh
     set -u
     missing=0
-    for tool in actionlint bash cog fish git just shellcheck uv zizmor; do
+    for tool in actionlint bash cog fish git just shellcheck sqlite3 uv zizmor; do
         if command -v "$tool" >/dev/null 2>&1; then
             printf 'ok      %s\n' "$tool"
         else
@@ -109,6 +109,11 @@ shell:
     find src -name '.*' -prune -o -type f -name '*.sh' -exec bash -n {} \;
     find src -name '.*' -prune -o -type f -name '*.fish' -exec fish -n {} \;
     find src -name '.*' -prune -o -type f -name '*.fish' -exec fish_indent --check {} +
+
+#----------------------------------------------------------------------
+# Run the behaviour tests for the shell scripts.
+test-scripts:
+    bash src/tests/opencode-maintenance.test.sh
 
 #----------------------------------------------------------------------
 # Run the dicmerge test suite.
