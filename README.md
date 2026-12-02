@@ -38,7 +38,9 @@ ln -sf /path/to/src ~/.local/bin/  # symlink to `PATH`. Note: extension not need
 
 ---
 
-## repository-clean
+## The Scripts
+
+### repository-clean
 
 Lists and cleans pacman/AUR package leftovers. Prints a report, asks for confirmation, then cleans.
 
@@ -60,7 +62,7 @@ repository-clean
 
 ---
 
-## git-maintenance
+### git-maintenance
 
 Safe git maintenance for every repository under a directory tree. Never touches the working tree: no `git clean`, no reflog expiry (pinned to `never`), no `--prune=now` except under `-a`, and never deletes branches, tags, stashes or remotes.
 
@@ -80,7 +82,7 @@ git-maintenance -a              # aggressive: --aggressive --prune=now (much slo
 
 ---
 
-## big-files
+### big-files
 
 Lists files above a size threshold (MB), grouped by enclosing `.git` project, largest first, with a green-to-red colour ramp. Hidden and ignored files included. Requires `fd` and `stat`.
 
@@ -95,7 +97,7 @@ big-files /some/dir 50   # both
 
 ---
 
-## install-apps
+### install-apps
 
 Installs a fixed set of packages: repo apps via `pacman`, AUR apps via `yay` (or `paru` when yay is absent). The repo step is a full `pacman -Syu`, so it never partial-upgrades. Edit the `REPO_APPS` / `AUR_APPS` arrays to change the set.
 
@@ -105,7 +107,7 @@ Installs a fixed set of packages: repo apps via `pacman`, AUR apps via `yay` (or
 
 ---
 
-## dicmerge
+### dicmerge
 
 Python package: scans custom user dictionaries from Codebook, Firefox, Thunderbird, Obsidian, LibreOffice, KDE Sonnet, MarkdownRS, OpenCode, Vim/Neovim and Gedit, deduplicates case-insensitively, and writes one sorted wordlist. Confirming a run overwrites each source with the merged list, keeping a `.dicmerge.bak` copy first.
 
@@ -119,12 +121,12 @@ First run creates `~/.config/dicmerge/config.yaml`. Filters and custom sources l
 
 ---
 
-## lact-gaming
+### lact-gaming
 
 LACT "Gaming" profile hook: monitor refresh switch plus parking background tray apps.
 
 - `on` — records the active refresh mode, stops any running `cliptoo`, KopiaUI (either install: `~/.local/opt/KopiaUI/kopia-ui` or the packaged `/opt/KopiaUI/kopia-ui`) and Cachy-Update systray applet (`/usr/lib/arch-update/arch-update-tray`) instances (recording which), then switches `DP-1` to 240Hz.
-- `off` — restores the recorded mode (120Hz fallback if none was captured), then restarts only the apps that were running at activation. Cachy-Update is started again as `cachy-update --tray`. KopiaUI is launched from `~/.local/opt/KopiaUI/kopia-ui` when that build exists, otherwise from `/opt/KopiaUI/kopia-ui`. State lives in `~/.local/state/lact-gaming/state`.
+- `off` — restores the recorded mode (120Hz fallback if none was captured), then restarts only the apps that were running at activation. Cachy-Update is started again as `cachy-update --tray`. KopiaUI is launched from `~/.local/opt/KopiaUI/kopia-ui` when that build exists, otherwise from `/opt/KopiaUI/kopia-ui`. State lives in `~/.local/state/lact-gaming/state`. Each restarted app is moved into an `app-<desktop-id>-<pid>.scope` under `app.slice` — the cgroup KDE's launcher creates — so System Monitor's Applications view lists it.
 
 Idempotent: an existing state file (a previous `off` never fired) is kept rather than overwritten, so a later `off` still restores the right mode and apps. A failed relaunch keeps the state so a later `off` retries.
 
@@ -141,13 +143,13 @@ hooks:
   deactivated: ~/Projects/_scripts/src/lact-gaming.sh off
 ```
 
-Requires `kscreen-doctor`, `loginctl`, `runuser` and `setsid` (util-Linux), plus `pgrep`/`pkill` (procps-ng) and `awk`.
+Requires `kscreen-doctor`, `loginctl`, `busctl` (systemd), `runuser` and `setsid` (util-Linux), plus `pgrep`/`pkill` (procps-ng) and `awk`.
 
 The action runs against the logged-in session owner. It defaults to `SUDO_USER`, then the user of the first non-root `loginctl` session, then the current user; set `SESSION_USER` in the hook environment to pin it.
 
 ---
 
-## opencode-maintenance
+### opencode-maintenance
 
 Maintenance for the OpenCode v2 database:
 
@@ -192,7 +194,7 @@ All are environment variables; none are command-line flags.
 
 ---
 
-## last-installed
+### last-installed
 
 Colorized tail of `/var/log/pacman.log`. Actions are color-coded and labelled `major`, `minor`, `patch`, `build`, `pkgrel` or `epoch`; packages absent from every sync database (AUR/foreign) get a pink `*AUR` marker. Package names are linked (ctrl+click) to their relevant CachyOS package page.
 
@@ -205,7 +207,7 @@ last-installed 100     # last 100
 
 ---
 
-## long-files
+### long-files
 
 Reports text files over 400 lines (or a custom limit), grouped by enclosing `.git` project, largest first. Files outside any `.git` project group by top-level directory. PDFs and lock files are skipped by extension; other binary detection is by content, so no extension whitelist. Hidden files and `.gitignore` matches are skipped (unlike `big-files`). Requires `fd`, `grep`, `xargs` and `wc`.
 
@@ -218,7 +220,7 @@ long-files /some/dir 800  # both
 
 ---
 
-## music
+### music
 
 FLAC library tooling under `src/music/`. `flac-conversion.py` caps a library at 16-bit / 48 kHz into a separate tree; see `src/music/README.md` for its `scan` / `convert` / `verify` / `move` workflow, defaults and caveats. Its `move` mode is the only supported way to replace library files: it verifies each output before replacing it.
 
@@ -233,7 +235,7 @@ FLAC library tooling under `src/music/`. `flac-conversion.py` caps a library at 
 
 ---
 
-## old-files
+### old-files
 
 Lists files not touched for 90 days (or a custom age), one `date`, `age`, `path` line each, sorted by path. Date and age ramp from pale red at 6 months to full red at 5 years and beyond; younger entries stay uncoloured. Prunes `.git`, `.cache`, `.bun`, `node_modules`, `target` and `.venv`, stays on one filesystem, and stops four levels below the base (`find -maxdepth 4`).
 
@@ -249,7 +251,7 @@ old-files -d             # directories rather than files
 
 ---
 
-## health-check
+### health-check
 
 Read-only report of potential system-wide issues. Signal-only: a section prints only when a check finds something, known-benign log/package noise is filtered, and the exit code is non-zero when any issue group is found.
 
@@ -271,3 +273,33 @@ Privileged checks (Btrfs, SMART, `dmesg`) run through `sudo` when available and 
 Suppressed patterns are extended regexes: built-in defaults plus any lines in `~/.config/health-check/ignore` (override with `HEALTH_CHECK_IGNORE`). Use `-v` to see unfiltered output before adding a pattern. An invalid regex aborts the run with exit 2 and names the offending line, instead of filtering every finding away.
 
 Requires `systemctl`, `journalctl`, `pacman`. Optional: `paccheck` (pacutils), `btrfs-progs`, `smartmontools`. Btrfs mounts and block devices are auto-detected; override with `BTRFS_MOUNTS` / `SMART_DEVICES`. `MAX_LINES` (default 25) caps lines shown per findings list.
+
+---
+
+## Dev
+
+Every check goes through `just` at the repo root; `check` mirrors CI.
+
+| Command               | Effect                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| `just` / `just check` | Lint, format check, tests, script syntax/lint, workflow lint and build — what CI runs.     |
+| `just lint`           | ruff (dicmerge and `src/music`) plus mypy.                                                 |
+| `just format`         | Apply ruff formatting and `just --fmt`; `format-check` reports without writing.            |
+| `just test`           | dicmerge pytest suite.                                                                     |
+| `just shell`          | `shellcheck`, `bash -n`, `fish -n` and `fish_indent --check` for every script under `src`. |
+| `just build`          | Wheel and sdist into `src/dicmerge/dist`.                                                  |
+| `just init`           | Create or refresh the dicmerge uv environment.                                             |
+| `just run`            | Run dicmerge from source.                                                                  |
+| `just update`         | Refresh the dicmerge lockfile to the latest allowed versions.                              |
+| `just clean`          | Remove build, coverage and tool artifacts.                                                 |
+| `just doctor`         | Report which tools the recipes need are missing.                                           |
+| `just workflows`      | actionlint and zizmor on `.github/workflows`.                                              |
+| `just release`        | Bump, commit, tag and push from conventional commits (`cog bump --auto`).                  |
+
+dicmerge recipes (`build`, `format`, `init`, `lint`, `run`, `test`, `update`) run inside `src/dicmerge`.
+
+---
+
+## License
+
+[MIT License](LICENSE).
