@@ -70,9 +70,13 @@ function old-files --description 'List files not touched for N days'
             if (dirs) {
                 for (d in m) {
                     if (m[d] >= cutoff) continue
-                    parent = d
-                    sub("/[^/]*$", "", parent)
-                    if (parent in m && m[parent] < cutoff) continue
+                    # the base has no parent to collapse into; every other stale
+                    # directory folds into its newest stale ancestor
+                    if (d != root) {
+                        parent = d
+                        sub("/[^/]*$", "", parent)
+                        if (parent in m && m[parent] < cutoff) continue
+                    }
                     stamp[++files] = m[d]
                     name[files] = d
                 }
