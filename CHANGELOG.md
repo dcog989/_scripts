@@ -3,6 +3,28 @@
 Version history of notable project changes, using [conventional commits](https://www.conventionalcommits.org/):
 
 - - -
+## v0.4.2 - 2026-12-02
+#### Bug Fixes
+- (**big-files**) keep a name containing a newline in one record - (f03505c) - dcog989
+- (**dicmerge**) keep Chromium checksums and skip running apps - (1e2e2f2) - dcog989
+- (**dicmerge**) harden config and dictionary write-back - (7dfdd8a) - dcog989
+- (**git-maintenance**) colour the reclaimed total by sign - (e7553a6) - dcog989
+- (**health-check**) report a disk whose SMART health cannot be read - (78636ba) - dcog989
+- (**lact-gaming**) restore fractional refresh rates exactly - (9348b34) - dcog989
+- (**long-files**) keep a name containing a newline in one record - (4b40dc4) - dcog989
+- (**old-files**) report a fully dormant tree once - (abf883e) - dcog989
+- (**opencode-maintenance**) keep sessions under a missing root, sweep automations - (074771f) - dcog989
+- skip write prompt when output and sources are current - (52589cf) - dcog989
+#### Tests
+- (**opencode-maintenance**) cover the dead-path and sweep deletes - (ce69fa9) - dcog989
+#### Refactoring
+- (**repository-clean**) drop the redundant AUR dependency sweep - (6f7f0dd) - dcog989
+#### Miscellaneous Chores
+- (**cog**) add the cog.toml header - (e96bf5c) - dcog989
+- (**cog**) adopt the minimal cog.toml format - (f0b7a43) - dcog989
+
+- - -
+
 ## v0.4.1 - 2026-12-02
 #### Bug Fixes
 - (**lact-gaming**) register restarted apps in an app scope - (870adba) - dcog989
