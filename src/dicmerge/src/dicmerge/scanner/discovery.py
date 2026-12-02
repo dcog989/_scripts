@@ -56,6 +56,6 @@ def discover_source_files(config: Config) -> dict[str, list[Path]]:
     for entry in config.get("custom_sources", []):
         if not entry.get("enabled", False):
             continue
-        discovered[entry["name"]] = _discover_paths(entry["paths"], recursive=False)
+        discovered[entry["name"]] = _discover_paths(entry["paths"], recursive=entry.get("recursive", False))
 
     return discovered

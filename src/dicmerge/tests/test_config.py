@@ -62,10 +62,35 @@ def test_normalise_merges_partial_config():
     assert cfg["output"]["path"] == "~/dicmerge/combined-%Y%m%d-%H%M%S.dic"
 
 
-def test_normalise_migrates_legacy_output_path():
+def test_normalise_keeps_legacy_output_path():
     cfg = _normalise({"output": {"path": "~/dicmerge-output/combined.txt"}})
 
-    assert cfg["output"]["path"] == "~/dicmerge/combined-%Y%m%d-%H%M%S.dic"
+    assert cfg["output"]["path"] == "~/dicmerge-output/combined.txt"
+
+
+def test_normalise_keeps_kde_sonnet_wildcard():
+    cfg = _normalise({"sources": {"kde_sonnet": {"paths": ["~/.hunspell_*"]}}})
+
+    assert cfg["sources"]["kde_sonnet"]["paths"] == ["~/.hunspell_*"]
+
+
+@pytest.mark.parametrize(
+    ("config", "message"),
+    [
+        ("output:\n  path: 3\n", "output.path"),
+        ("sources:\n  firefox:\n    paths: [123]\n", "paths"),
+        ("filters:\n  min_length: '2'\n", "min_length"),
+        ("filters:\n  exclude_patterns: ['(']\n", "invalid regex"),
+        ("write_back:\n  create_backup: 'no'\n", "create_backup"),
+        ("custom_sources:\n  - name: extra\n    paths: [3]\n", "custom source paths"),
+    ],
+)
+def test_load_config_rejects_bad_values(tmp_path: Path, config: str, message: str):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(config, encoding="utf-8")
+
+    with pytest.raises(ConfigError, match=message):
+        load_config(config_path)
 
 
 def test_normalise_keeps_custom_output_path(tmp_path: Path):
@@ -214,3 +239,21 @@ def test_discover_source_files_respects_recursive(tmp_path: Path):
 
     result = discover_source_files(cfg)
     assert len(result["obsidian"]) == 1
+
+
+def test_discover_custom_source_respects_recursive(tmp_path: Path):
+    (tmp_path / "a" / "b" / "words.dic").parent.mkdir(parents=True)
+    (tmp_path / "a" / "b" / "words.dic").write_text("foo\n", encoding="utf-8")
+
+    cfg = _default_config()
+    cfg["custom_sources"] = [
+        {
+            "name": "notes",
+            "paths": [str(tmp_path / "a/**/*.dic")],
+            "enabled": True,
+            "recursive": True,
+        },
+    ]
+
+    result = discover_source_files(cfg)
+    assert len(result["notes"]) == 1

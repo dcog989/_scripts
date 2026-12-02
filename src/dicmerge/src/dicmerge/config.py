@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
@@ -8,7 +9,6 @@ from dicmerge.exceptions import ConfigError
 
 DEFAULT_CONFIG_PATH = Path("~/.config/dicmerge/config.yaml").expanduser()
 DEFAULT_OUTPUT_PATH = "~/dicmerge/combined-%Y%m%d-%H%M%S.dic"
-_LEGACY_OUTPUT_PATH = "~/dicmerge-output/combined.txt"
 
 
 class OutputConfig(TypedDict):
@@ -26,6 +26,7 @@ class CustomSourceConfig(TypedDict):
     name: str
     paths: list[str]
     enabled: bool
+    recursive: bool
 
 
 class WriteBackConfig(TypedDict):
@@ -137,7 +138,7 @@ def _default_config() -> Config:
             },
         },
         "custom_sources": [
-            {"name": "custom", "paths": ["~/my_words.txt"], "enabled": False},
+            {"name": "custom", "paths": ["~/my_words.txt"], "enabled": False, "recursive": False},
         ],
         "write_back": {
             "create_backup": True,
@@ -157,31 +158,58 @@ def _write_config(path: Path, config: Config) -> None:
     path.write_text(yaml.dump(config, default_flow_style=False), encoding="utf-8")
 
 
+def _require_bool(value: object, field: str) -> None:
+    if not isinstance(value, bool):
+        raise TypeError(f"{field} must be true or false")
+
+
+def _require_str(value: object, field: str) -> None:
+    if not isinstance(value, str):
+        raise TypeError(f"{field} must be a string")
+
+
+def _require_int(value: object, field: str) -> None:
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise TypeError(f"{field} must be an integer")
+
+
+def _require_str_list(value: object, field: str) -> None:
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise TypeError(f"{field} must be a list of strings")
+
+
 def _normalise(raw: dict[str, Any]) -> Config:
     config = _default_config()
 
     if "output" in raw:
-        config["output"].update(raw["output"])
-        if config["output"]["path"] == _LEGACY_OUTPUT_PATH:
-            config["output"]["path"] = DEFAULT_OUTPUT_PATH
+        output = raw["output"]
+        if not isinstance(output, dict):
+            raise TypeError("output must be a mapping")
+        if "path" in output:
+            _require_str(output["path"], "output.path")
+        if "sort" in output:
+            _require_bool(output["sort"], "output.sort")
+        config["output"].update(cast(OutputConfig, output))
     if "sources" in raw:
         if not isinstance(raw["sources"], dict):
             raise TypeError("sources must be a mapping")
         for name, src_cfg in raw["sources"].items():
+            if not isinstance(name, str) or not name:
+                raise TypeError("source names must be non-empty strings")
             if not isinstance(src_cfg, dict):
                 raise TypeError(f"source {name!r} must be a mapping")
             if name in config["sources"]:
-                config["sources"][name].update(cast(SourceConfig, src_cfg))
+                merged = cast(SourceConfig, {**config["sources"][name], **src_cfg})
             else:
                 if "paths" not in src_cfg:
                     raise ValueError(f"source {name!r} needs a paths list")
-                config["sources"][name] = cast(SourceConfig, src_cfg)
-            if not isinstance(config["sources"][name]["paths"], list):
-                raise TypeError(f"source {name!r} paths must be a list")
-        if "kde_sonnet" in raw["sources"]:
-            raw_paths = raw["sources"]["kde_sonnet"].get("paths")
-            if raw_paths == ["~/.hunspell_*"]:
-                config["sources"]["kde_sonnet"]["paths"] = _kde_sonnet_paths()
+                merged = cast(SourceConfig, src_cfg)
+            if not isinstance(merged.get("enabled", True), bool):
+                raise TypeError(f"source {name!r} enabled must be true or false")
+            if not isinstance(merged.get("recursive", False), bool):
+                raise TypeError(f"source {name!r} recursive must be true or false")
+            _require_str_list(merged["paths"], f"source {name!r} paths")
+            config["sources"][name] = merged
     if "custom_sources" in raw:
         custom_sources = raw["custom_sources"]
         if not isinstance(custom_sources, list):
@@ -189,12 +217,38 @@ def _normalise(raw: dict[str, Any]) -> Config:
         for entry in custom_sources:
             if not isinstance(entry, dict) or "name" not in entry or "paths" not in entry:
                 raise ValueError("each custom source needs a name and paths")
-            if not isinstance(entry["paths"], list):
-                raise TypeError("custom source paths must be a list")
+            _require_str(entry["name"], "custom source name")
+            _require_str_list(entry["paths"], "custom source paths")
+            if "enabled" in entry:
+                _require_bool(entry["enabled"], "custom source enabled")
+            if "recursive" in entry:
+                _require_bool(entry["recursive"], "custom source recursive")
         config["custom_sources"] = custom_sources
     if "write_back" in raw:
-        config["write_back"].update(raw["write_back"])
+        write_back = raw["write_back"]
+        if not isinstance(write_back, dict):
+            raise TypeError("write_back must be a mapping")
+        if "create_backup" in write_back:
+            _require_bool(write_back["create_backup"], "write_back.create_backup")
+        if "backup_suffix" in write_back:
+            _require_str(write_back["backup_suffix"], "write_back.backup_suffix")
+        config["write_back"].update(cast(WriteBackConfig, write_back))
     if "filters" in raw:
-        config["filters"].update(raw["filters"])
+        filters = raw["filters"]
+        if not isinstance(filters, dict):
+            raise TypeError("filters must be a mapping")
+        for key in ("min_length", "max_length"):
+            if key in filters:
+                _require_int(filters[key], f"filters.{key}")
+        if "allow_numbers" in filters:
+            _require_bool(filters["allow_numbers"], "filters.allow_numbers")
+        if "exclude_patterns" in filters:
+            _require_str_list(filters["exclude_patterns"], "filters.exclude_patterns")
+            for pattern in filters["exclude_patterns"]:
+                try:
+                    re.compile(pattern)
+                except re.error as e:
+                    raise ValueError(f"filters.exclude_patterns: invalid regex {pattern!r}: {e}") from e
+        config["filters"].update(cast(FiltersConfig, filters))
 
     return config

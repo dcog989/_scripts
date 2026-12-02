@@ -39,7 +39,7 @@ Each run also writes the report to `~/dicmerge/dicmerge-<timestamp>.log`.
 | Vim/Neovim  | `~/.vim/spell/*.add`, `~/.config/nvim/spell/*.add`                                                                                                |
 | Gedit       | `~/.local/share/gedit/spellcheck/words`                                                                                                           |
 
-Custom sources can be added under `custom_sources` in the config file.
+Custom sources can be added under `custom_sources` in the config file; they accept the same `paths` and `recursive` keys as built-in sources.
 
 ## Output
 

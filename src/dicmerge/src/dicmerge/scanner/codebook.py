@@ -6,7 +6,7 @@ from pathlib import Path
 from dicmerge.scanner.base import Scanner
 from dicmerge.util import read_text_with_fallback
 
-_WORDS_ARRAY = re.compile(r"(?ms)^words[ \t]*=[ \t]*\[[^\]\n]*\]|^words[ \t]*=[ \t]*\[.*?^\]")
+_WORDS_KEY = re.compile(r"(?m)^words[ \t]*=[ \t]*\[")
 
 
 class CodebookScanner(Scanner):
@@ -24,7 +24,54 @@ class CodebookScanner(Scanner):
     def format_output(self, path: Path, words: list[str]) -> str:
         block = "words = [\n" + "".join(f"    {json.dumps(word)},\n" for word in words) + "]"
         text = read_text_with_fallback(path)
-        if _WORDS_ARRAY.search(text):
-            return _WORDS_ARRAY.sub(lambda _match: block, text, count=1)
+        match = _WORDS_KEY.search(text)
+        if match is not None:
+            end = _array_end(text, match.end() - 1)
+            if end is None:
+                raise ValueError(f"{path}: cannot find the end of the words array")
+            return f"{text[: match.start()]}{block}{text[end + 1 :]}"
         separator = "" if text.endswith("\n") else "\n"
         return f"{text}{separator}{block}\n"
+
+
+def _array_end(text: str, start: int) -> int | None:
+    depth = 0
+    i = start
+    while i < len(text):
+        char = text[i]
+        if char == "#":
+            newline = text.find("\n", i)
+            if newline < 0:
+                return None
+            i = newline
+        elif text.startswith('"""', i) or text.startswith("'''", i):
+            quote = text[i : i + 3]
+            i += 3
+            while True:
+                i = text.find(quote, i)
+                if i < 0:
+                    return None
+                if quote == '"""' and text[i - 1] == "\\":
+                    i += 1
+                    continue
+                i += 3
+                break
+        elif char in {'"', "'"}:
+            quote = char
+            i += 1
+            while i < len(text) and text[i] != quote:
+                i += 2 if quote == '"' and text[i] == "\\" else 1
+            if i >= len(text):
+                return None
+            i += 1
+        elif char == "[":
+            depth += 1
+            i += 1
+        elif char == "]":
+            depth -= 1
+            if depth == 0:
+                return i
+            i += 1
+        else:
+            i += 1
+    return None

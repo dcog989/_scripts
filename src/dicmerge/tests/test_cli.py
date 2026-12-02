@@ -153,6 +153,23 @@ def test_cli_skips_prompt_when_nothing_to_write(
     assert not (tmp_path / "src" / "default" / "persdict.dat.dicmerge.bak").exists()
 
 
+def test_cli_reports_empty_source_as_zero_words(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _write_config(tmp_path)
+    src = tmp_path / "src" / "default"
+    src.mkdir(parents=True)
+    (src / "persdict.dat").write_text("", encoding="utf-8")
+    monkeypatch.setattr("builtins.input", lambda _prompt: "n")
+
+    monkeypatch.setattr(sys, "argv", ["dicmerge", "--config", str(config)])
+    main()
+
+    out = capsys.readouterr().out
+    assert "firefox: 0 words" in out
+    assert "firefox: not found" not in out
+
+
 def test_cli_writes_report(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     config = _write_config(tmp_path)
     _source(tmp_path)

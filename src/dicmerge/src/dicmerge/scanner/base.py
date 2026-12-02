@@ -1,15 +1,11 @@
-from abc import ABC, abstractmethod
 from pathlib import Path
 
+from dicmerge.output import render_words
 from dicmerge.util import read_text_with_fallback
 
 
-class Scanner(ABC):
+class Scanner:
     skip_header: int = 0
-
-    @classmethod
-    def matches(cls, path: Path) -> bool:
-        return True
 
     def read(self, path: Path) -> list[str]:
         words: list[str] = []
@@ -21,5 +17,5 @@ class Scanner(ABC):
                 words.append(word)
         return words
 
-    @abstractmethod
-    def format_output(self, path: Path, words: list[str]) -> str: ...
+    def format_output(self, path: Path, words: list[str]) -> str:
+        return render_words(words)

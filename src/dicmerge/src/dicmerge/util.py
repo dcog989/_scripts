@@ -12,7 +12,7 @@ def read_text_with_fallback(path: Path) -> str:
     if b"\x00" in raw:
         raise ValueError(f"{path} is not plain text (contains NUL bytes)")
     try:
-        return raw.decode("utf-8")
+        return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         get_logger().warning("Encoding fallback to latin1 for %s", path)
         return raw.decode("latin1")

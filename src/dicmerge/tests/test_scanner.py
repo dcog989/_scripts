@@ -2,50 +2,50 @@ from pathlib import Path
 
 import pytest
 
+from dicmerge.scanner.base import Scanner
 from dicmerge.scanner.codebook import CodebookScanner
 from dicmerge.scanner.libreoffice import LibreOfficeScanner
-from dicmerge.scanner.plaintext import PlainTextScanner
 
 
 def test_plaintext_read(tmp_path: Path):
     f = tmp_path / "dict.txt"
     f.write_text("foo\nbar\nbaz\n", encoding="utf-8")
-    scanner = PlainTextScanner()
+    scanner = Scanner()
     assert scanner.read(f) == ["foo", "bar", "baz"]
 
 
 def test_plaintext_read_strips_whitespace(tmp_path: Path):
     f = tmp_path / "dict.txt"
     f.write_text("  foo  \n\tbar\t\n", encoding="utf-8")
-    scanner = PlainTextScanner()
+    scanner = Scanner()
     assert scanner.read(f) == ["foo", "bar"]
 
 
 def test_plaintext_read_skips_empty_lines(tmp_path: Path):
     f = tmp_path / "dict.txt"
     f.write_text("foo\n\n\nbar\n", encoding="utf-8")
-    scanner = PlainTextScanner()
+    scanner = Scanner()
     assert scanner.read(f) == ["foo", "bar"]
 
 
 def test_plaintext_read_keeps_digit_first_line(tmp_path: Path):
     f = tmp_path / "dict.txt"
     f.write_text("12345\nfoo\nbar\n", encoding="utf-8")
-    scanner = PlainTextScanner()
+    scanner = Scanner()
     assert scanner.read(f) == ["12345", "foo", "bar"]
 
 
 def test_plaintext_read_keeps_non_digit_first_line(tmp_path: Path):
     f = tmp_path / "dict.txt"
     f.write_text("foo\nbar\nbaz\n", encoding="utf-8")
-    scanner = PlainTextScanner()
+    scanner = Scanner()
     assert scanner.read(f) == ["foo", "bar", "baz"]
 
 
 def test_plaintext_read_latin1_fallback(tmp_path: Path):
     f = tmp_path / "dict.txt"
     f.write_bytes("café\n".encode("latin1"))
-    scanner = PlainTextScanner()
+    scanner = Scanner()
     assert scanner.read(f) == ["café"]
 
 
@@ -173,6 +173,56 @@ def test_codebook_format_output_replaces_inline_words_array(tmp_path: Path):
     rendered = CodebookScanner().format_output(f, ["baz"])
 
     assert rendered == 'words = [\n    "baz",\n]\ndictionaries = ["en_us"]\n'
+
+
+def test_codebook_format_output_replaces_array_with_indented_close(tmp_path: Path):
+    f = tmp_path / "codebook.toml"
+    f.write_text('words = [\n    "foo"]\ndictionaries = ["en_us"]\n', encoding="utf-8")
+
+    rendered = CodebookScanner().format_output(f, ["baz"])
+
+    assert rendered == 'words = [\n    "baz",\n]\ndictionaries = ["en_us"]\n'
+
+
+def test_codebook_format_output_ignores_bracket_inside_word(tmp_path: Path):
+    f = tmp_path / "codebook.toml"
+    f.write_text('words = ["a]b", "c"]\n', encoding="utf-8")
+
+    rendered = CodebookScanner().format_output(f, ["baz"])
+
+    assert rendered == 'words = [\n    "baz",\n]\n'
+
+
+@pytest.mark.parametrize(
+    "original",
+    [
+        'words = [\n    "foo", # ]\n]\n',
+        'words = [\n    """a]b""",\n]\n',
+        "words = ['a]b']\n",
+    ],
+)
+def test_codebook_format_output_ignores_brackets_in_strings_and_comments(tmp_path: Path, original: str):
+    f = tmp_path / "codebook.toml"
+    f.write_text(original, encoding="utf-8")
+
+    rendered = CodebookScanner().format_output(f, ["baz"])
+
+    assert rendered == 'words = [\n    "baz",\n]\n'
+
+
+def test_scanner_read_strips_utf8_bom(tmp_path: Path):
+    f = tmp_path / "dict.txt"
+    f.write_bytes(b"\xef\xbb\xbfcaf\xc3\xa9\n")
+
+    assert Scanner().read(f) == ["café"]
+
+
+def test_libreoffice_handles_utf8_bom(tmp_path: Path):
+    f = tmp_path / "custom.dic"
+    f.write_bytes(b"\xef\xbb\xbf" + HEADER.encode("utf-8") + b"Haus\n")
+
+    assert LibreOfficeScanner.matches(f) is True
+    assert LibreOfficeScanner().read(f) == ["Haus"]
 
 
 def test_libreoffice_format_output_preserves_header(tmp_path: Path):

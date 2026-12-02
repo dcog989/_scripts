@@ -338,7 +338,7 @@ def test_run_write_back_backup_failure_raises_writeback_error(tmp_path: Path, mo
 
 
 def test_run_write_back_skips_unreadable_source(tmp_path: Path, monkeypatch):
-    from dicmerge.scanner.plaintext import PlainTextScanner
+    from dicmerge.scanner.base import Scanner
 
     config_path, src, _ = _make_config(tmp_path)
 
@@ -351,14 +351,14 @@ def test_run_write_back_skips_unreadable_source(tmp_path: Path, monkeypatch):
     good_file.write_text("foo\n", encoding="utf-8")
     bad_file.write_text("bar\n", encoding="utf-8")
 
-    real_read = PlainTextScanner.read
+    real_read = Scanner.read
 
     def _read(self, path):
         if path.parent.name == "bad":
             raise OSError("cannot read")
         return real_read(self, path)
 
-    monkeypatch.setattr(PlainTextScanner, "read", _read)
+    monkeypatch.setattr(Scanner, "read", _read)
 
     result = run(config_path=config_path, write_back=True)
 
@@ -443,7 +443,7 @@ def test_run_raises_when_no_readable_source(tmp_path: Path):
 
 
 def test_run_reports_failed_sources(tmp_path: Path, monkeypatch):
-    from dicmerge.scanner.plaintext import PlainTextScanner
+    from dicmerge.scanner.base import Scanner
 
     config_path, src, _ = _make_config(tmp_path)
 
@@ -454,14 +454,14 @@ def test_run_reports_failed_sources(tmp_path: Path, monkeypatch):
     (good / "persdict.dat").write_text("foo\n", encoding="utf-8")
     (bad / "persdict.dat").write_text("bar\n", encoding="utf-8")
 
-    real_read = PlainTextScanner.read
+    real_read = Scanner.read
 
     def _read(self, path):
         if path.parent.name == "bad":
             raise OSError("cannot read")
         return real_read(self, path)
 
-    monkeypatch.setattr(PlainTextScanner, "read", _read)
+    monkeypatch.setattr(Scanner, "read", _read)
 
     result = run(config_path=config_path)
 

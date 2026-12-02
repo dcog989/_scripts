@@ -121,6 +121,8 @@ def _print_report(prepared: Prepared, say: Callable[[str], None]) -> None:
             say(f"  ⚠ {name}: {failed} file(s) failed (see log)")
         elif count:
             say(f"  ✓ {name}: {count} words")
+        elif prepared["discovered"].get(name):
+            say(f"  ⚠ {name}: 0 words")
         else:
             say(f"  ⚠ {name}: not found")
 

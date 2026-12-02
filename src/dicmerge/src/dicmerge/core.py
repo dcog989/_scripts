@@ -233,7 +233,7 @@ def _write_back(
                         shutil.copy2(path, backup)
                     content = scanner.format_output(path, unique)
                     write_text_atomic(path, content)
-                except OSError as e:
+                except (OSError, ValueError) as e:
                     errors.append(f"{path}: {e}")
                     continue
             stats.setdefault(name, []).append((path.name, new_words))
