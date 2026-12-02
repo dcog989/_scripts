@@ -7,7 +7,9 @@
 # cliptoo / KopiaUI / Cachy-Update instances are recorded (so they can be
 # restored later) then stopped, and finally the monitor drops to its game mode.
 # On deactivation the monitor returns to the recorded mode and only the apps
-# that were running at activation are started again.
+# that were running at activation are started again. Restarted apps are moved
+# into an app-<desktop-id>-<pid>.scope like KDE's launcher does, so System
+# Monitor's Applications view lists them.
 #
 # State lives in ${XDG_STATE_HOME:-$HOME/.local/state}/lact-gaming/state and
 # doubles as the "profile is active" marker: if it already exists when `on`
@@ -49,6 +51,13 @@ declare -A APP_MATCH_PATTERN=(
 declare -A APP_COMMAND=(
     [cliptoo]='/usr/local/bin/cliptoo'
     [cachy-update]='/usr/bin/cachy-update'
+)
+# .desktop id used for the app-<id>-<pid>.scope name; libksysguard maps that
+# prefix back to the .desktop file for the name and icon in System Monitor.
+declare -A APP_DESKTOP_ID=(
+    [cliptoo]='cliptoo'
+    [kopia-ui]='kopia-ui'
+    [cachy-update]='arch-update-tray'
 )
 # Prefer the locally built KopiaUI; fall back to the packaged install.
 KOPIA_UI_BIN="$USER_HOME/.local/opt/KopiaUI/kopia-ui"
@@ -196,12 +205,52 @@ _launch() {
     fi
 }
 
+pid_of() {
+    # oldest match: the main process of a just-started app, not one of its children
+    pgrep -u "$SESSION_USER" "${APP_MATCH_FLAG[$1]}" -o -- "${APP_MATCH_PATTERN[$1]}" 2>/dev/null || true
+}
+
+# register_app_scope <app> <pid> - move the process into app-<desktop-id>-<pid>.scope
+# under app.slice, the cgroup shape KDE's launcher creates. libksysguard's
+# Applications view only lists processes in an app- cgroup, so without this the
+# restarted app runs but never appears there. Skip apps that already have one
+# (Electron-based ones register their own).
+register_app_scope() {
+    local key="$1" pid="$2" unit id cgroup
+    [ -n "$pid" ] || return 0
+    cgroup=$(cat "/proc/$pid/cgroup" 2>/dev/null || true)
+    case "$cgroup" in
+        *'/app-'*) return 0 ;;
+    esac
+    # Unit names may not contain '-', and libksysguard only unescapes \x2d, so
+    # escape the desktop id (arch-update-tray) and leave the separators alone.
+    id="${APP_DESKTOP_ID[$key]//-/\\x2d}"
+    unit="app-${id}-${pid}.scope"
+    if busctl --address="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u "$SESSION_USER")/bus}" call \
+        org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+        org.freedesktop.systemd1.Manager StartTransientUnit \
+        'ssa(sv)a(sa(sv))' "$unit" fail 2 \
+        Slice s app.slice PIDs au 1 "$pid" 0 >/dev/null 2>&1; then
+        log "registered $unit"
+    else
+        log "could not register $unit"
+    fi
+}
+
 start_app() {
+    local pid="" waited=0
     if [ "$1" = "cachy-update" ]; then
         _launch "${APP_COMMAND[$1]}" --tray
     else
         _launch "${APP_COMMAND[$1]}"
     fi
+    # setsid --fork hides the child pid, so find the process it started.
+    while [ -z "$pid" ] && [ "$waited" -lt 20 ]; do
+        pid=$(pid_of "$1")
+        [ -n "$pid" ] || sleep 0.1
+        waited=$((waited + 1))
+    done
+    register_app_scope "$1" "$pid"
 }
 
 # current_mode - print the active DP-1 mode (e.g. 3840x2160@120), or nothing.
@@ -292,6 +341,7 @@ deactivate() {
         esac
         if is_running "$app"; then
             log "$app already running, skipping"
+            register_app_scope "$app" "$(pid_of "$app")"
         else
             log "starting $app"
             start_app "$app"
