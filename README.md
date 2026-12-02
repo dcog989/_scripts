@@ -19,7 +19,7 @@ A collection of scripts for maintaining Arch/CachyOS, pacman/AUR/git repositorie
 | [`src/music/flac-conversion.py`](#music)               | Python script  | Cap hi-res FLAC at 16-bit / 48 kHz into a separate target tree.                |
 | [`src/old-files.fish`](#old-files)                     | fish function  | List files older than a number of days. Use `-d` for directories.              |
 | [`src/opencode-maintenance.sh`](#opencode-maintenance) | shell script   | Prune OpenCode DB rows and snapshots for dead projects, and rotate its log.    |
-| [`src/repository-clean.fish`](#repository-clean)       | fish function  | List then clean pacman/AUR package leftovers (orphans, caches, unneeded deps). |
+| [`src/repository-clean.fish`](#repository-clean)       | fish function  | List then clean pacman/AUR package leftovers (orphans, caches, downloads).     |
 
 ---
 
@@ -49,12 +49,11 @@ Cleans:
 - **Orphans** — packages installed as dependencies that are no longer required (`pacman -Qdtq`).
 - **Package cache** — prunes `/var/cache/pacman/pkg` with `paccache -k 3`, then drops every cached version of an uninstalled package. The report previews what both steps reclaim.
 - **Stale download dirs** — removes the `download-XXXXXX` temp dirs libalpm leaks after an interrupted download. `pacman -Sc` fails with `Error reading fd 8` while they are there. Skipped while pacman runs.
-- **AUR build cache** — cleans `~/.cache/yay` or `~/.cache/paru` when an AUR helper is present. Both AUR steps are skipped while `yay`, `paru` or `makepkg` runs.
-- **Unneeded AUR deps** — removes orphaned AUR dependencies via `yay -Yc` / `paru -c`.
+- **AUR build cache** — cleans `~/.cache/yay` or `~/.cache/paru` when an AUR helper is present. Skipped while `yay`, `paru` or `makepkg` runs.
 
 The closing summary counts what each step removed (packages, cache files, stale dirs) and how much space the caches gave back. Orphan removal uses `pacman -Rs`, so modified config files are kept as `.pacsave`.
 
-Requires `pacman`, `paccache`, `find`, `pgrep`, optionally `yay` or `paru`. One confirmation guards everything; pacman/paccache steps need `sudo`. No AUR helper: AUR steps skip with a notice. The build cache is emptied directly (every top-level entry under `~/.cache/yay`), not via `yay -Sc`, which also runs `pacman -Sc` and would break the keep-3 policy.
+Requires `pacman`, `paccache`, `find`, `pgrep`, optionally `yay` or `paru`. One confirmation guards everything; pacman/paccache steps need `sudo`. No AUR helper: the AUR step skips with a notice. The build cache is emptied directly (every top-level entry under `~/.cache/yay`), not via `yay -Sc`, which also runs `pacman -Sc` and would break the keep-3 policy.
 
 ```sh
 repository-clean

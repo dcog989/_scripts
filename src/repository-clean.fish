@@ -120,7 +120,6 @@ function repository-clean --description 'List then clean pacman/AUR package left
     set -l n_uninstalled 0
     set -l n_dldirs 0
     set -l n_aur_files 0
-    set -l n_aur_deps 0
     set -l dldirs_mb 0
 
     set -l cache_before (du -sm /var/cache/pacman/pkg 2>/dev/null | cut -f1)
@@ -203,7 +202,7 @@ function repository-clean --description 'List then clean pacman/AUR package left
     end
 
     if test -n "$aur"
-        # A build owns part of this cache and may still need its deps: leave both alone.
+        # A build owns part of this cache: leave it alone.
         set -l aur_busy 0
         for tool in yay paru makepkg
             pgrep -x $tool >/dev/null; and set aur_busy 1
@@ -222,24 +221,6 @@ function repository-clean --description 'List then clean pacman/AUR package left
                 set n_aur_files (math $aur_files_before - (count (find ~/.cache/$aur -type f 2>/dev/null)))
             else
                 echo "  "$bad"cache clean failed"$off
-            end
-
-            echo $sec"== Removing unneeded deps =="$off
-            set -l before (count (pacman -Qdtq 2>/dev/null))
-            set -l deps_ok 0
-            switch $aur
-                case yay
-                    yay -Yc --noconfirm; and set deps_ok 1
-                case paru
-                    paru -c --noconfirm; and set deps_ok 1
-            end
-            set n_aur_deps (math $before - (count (pacman -Qdtq 2>/dev/null)))
-            if test $deps_ok = 0
-                echo "  "$bad"dep removal failed - see the output above"$off
-            else if test $n_aur_deps -gt 0
-                echo "  "$ok"removed $n_aur_deps unneeded dep(s)"$off
-            else
-                echo "  "$dim"nothing to remove"$off
             end
         end
     else
@@ -264,7 +245,6 @@ function repository-clean --description 'List then clean pacman/AUR package left
     echo "  "$dim"uninstalled pkgs dropped:    "$off(__rc_count $n_uninstalled)
     echo "  "$dim"stale download dirs removed: "$off(__rc_count $n_dldirs)" ("$dim$dldirs_mb" MiB"$off")"
     echo "  "$dim"AUR build files removed:     "$off(__rc_count $n_aur_files)
-    echo "  "$dim"unneeded AUR deps removed:   "$off(__rc_count $n_aur_deps)
     echo "  "$dim"space reclaimed:             "$off(__rc_count $freed_cache)" MiB pacman cache, "$dim(math $aur_before - $aur_after)" MiB AUR cache"$off
 
     echo $ok'Done.'$off
