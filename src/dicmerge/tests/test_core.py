@@ -2,7 +2,7 @@ from pathlib import Path
 
 import yaml
 
-from dicmerge.core import _apply_filters, _should_skip_rws, run
+from dicmerge.core import _apply_filters, _should_skip_rws, prepare, run
 from dicmerge.exceptions import NoSourcesError, OutputError, WriteBackError
 
 
@@ -467,6 +467,37 @@ def test_run_reports_failed_sources(tmp_path: Path, monkeypatch):
 
     assert result["source_stats"]["firefox"] == 1
     assert result["failed_stats"]["firefox"] == 1
+
+
+def test_prepare_pending_when_output_missing(tmp_path: Path):
+    config_path, src, _ = _make_config(tmp_path)
+    d = src / "firefox" / "default"
+    d.mkdir(parents=True)
+    (d / "persdict.dat").write_text("foo\nbar\n", encoding="utf-8")
+
+    assert prepare(config_path)["pending"] is True
+
+
+def test_prepare_pending_when_output_differs(tmp_path: Path):
+    config_path, src, out = _make_config(tmp_path)
+    d = src / "firefox" / "default"
+    d.mkdir(parents=True)
+    (d / "persdict.dat").write_text("foo\nbar\n", encoding="utf-8")
+    out.mkdir()
+    (out / "combined.txt").write_text("foo\n", encoding="utf-8")
+
+    assert prepare(config_path)["pending"] is True
+
+
+def test_prepare_not_pending_when_up_to_date(tmp_path: Path):
+    config_path, src, out = _make_config(tmp_path)
+    d = src / "firefox" / "default"
+    d.mkdir(parents=True)
+    (d / "persdict.dat").write_text("foo\nbar\n", encoding="utf-8")
+    out.mkdir()
+    (out / "combined.txt").write_text("foo\nbar\n", encoding="utf-8")
+
+    assert prepare(config_path)["pending"] is False
 
 
 def test_run_warns_about_running_apps(tmp_path: Path, monkeypatch):

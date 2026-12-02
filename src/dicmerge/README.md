@@ -18,7 +18,7 @@ dicmerge --list-sources       # Show discovered dictionary files
 dicmerge --version            # Show version
 ```
 
-`dicmerge` scans, prints the preview, then asks `Write changes? [y/N]`; Enter or `n` writes nothing. Answering `y` writes the combined wordlist and overwrites every source dictionary (each gets a `.dicmerge.bak` copy first).
+`dicmerge` scans, prints the preview, then asks `Write changes? [y/N]`; Enter or `n` writes nothing. Answering `y` writes the combined wordlist and overwrites every source dictionary (each gets a `.dicmerge.bak` copy first). When the output file and every source already match the merged wordlist, it reports nothing to write and skips the prompt.
 
 On first run, `~/.config/dicmerge/config.yaml` is created automatically with default settings.
 

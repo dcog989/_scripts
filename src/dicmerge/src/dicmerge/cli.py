@@ -73,6 +73,12 @@ def main() -> None:
     _print_report(prepared, say)
     save_report()
 
+    if not prepared["pending"]:
+        say("\nNothing to write: output and sources are up to date.")
+        say(f"Report: {report_file}")
+        save_report()
+        return
+
     if not _confirm_write():
         say("\nNothing written.")
         say(f"Report: {report_file}")
@@ -127,11 +133,16 @@ def _print_report(prepared: Prepared, say: Callable[[str], None]) -> None:
     )
     say(f"Output would be written to: {prepared['output_path']}")
 
-    if prepared["write_back_preview"]:
+    changes = [
+        (name, filename, count)
+        for name, entries in prepared["write_back_preview"].items()
+        for filename, count in entries
+        if count
+    ]
+    if changes:
         say("\nWrite-back (nothing written yet):")
-        for name, entries in sorted(prepared["write_back_preview"].items()):
-            for filename, count in entries:
-                say(f"  ✓ {name}: {filename} → {count} new words")
+        for name, filename, count in sorted(changes):
+            say(f"  ✓ {name}: {filename} → {count} new words")
 
 
 def _print_sources(discovered: dict[str, list[Path]]) -> None:

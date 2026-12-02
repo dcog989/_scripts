@@ -12,8 +12,12 @@ def expand_output_path(pattern: str, now: datetime | None = None) -> Path:
     return Path((now or datetime.now()).strftime(str(expanded)))
 
 
+def render_words(words: list[str]) -> str:
+    return "".join(f"{word}\n" for word in words)
+
+
 def write_words(path: Path, words: list[str]) -> None:
-    write_text_atomic(path, "".join(f"{word}\n" for word in words))
+    write_text_atomic(path, render_words(words))
 
 
 def write_text_atomic(path: Path, content: str) -> None:

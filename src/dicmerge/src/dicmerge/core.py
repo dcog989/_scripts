@@ -8,7 +8,7 @@ from dicmerge.config import Config, FiltersConfig, load_config
 from dicmerge.dedup import deduplicate
 from dicmerge.exceptions import NoSourcesError, OutputError, WriteBackError
 from dicmerge.log import get_logger
-from dicmerge.output import expand_output_path, write_text_atomic, write_words
+from dicmerge.output import expand_output_path, render_words, write_text_atomic, write_words
 from dicmerge.scanner import get_scanner
 from dicmerge.scanner.discovery import discover_source_files
 
@@ -46,6 +46,7 @@ class Prepared(TypedDict):
     write_back_words: list[str]
     output_path: Path
     write_back_preview: dict[str, list[tuple[str, int]]]
+    pending: bool
 
 
 class _ScanResult(NamedTuple):
@@ -99,6 +100,7 @@ def prepare(config_path: Path | None = None) -> Prepared:
         "write_back_words": write_back_words,
         "output_path": output_path,
         "write_back_preview": preview,
+        "pending": _has_pending(output_path, output_words, preview),
     }
 
 
@@ -239,6 +241,20 @@ def _write_back(
     if errors:
         raise WriteBackError("Cannot write back to: " + "; ".join(errors))
     return stats
+
+
+def _has_pending(
+    output_path: Path,
+    output_words: list[str],
+    preview: dict[str, list[tuple[str, int]]],
+) -> bool:
+    if any(count for entries in preview.values() for _, count in entries):
+        return True
+    try:
+        current = output_path.read_text(encoding="utf-8")
+    except OSError, UnicodeDecodeError:
+        return True
+    return current != render_words(output_words)
 
 
 def _count_new_words(existing_words: list[str], unique: list[str]) -> int:

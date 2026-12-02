@@ -131,6 +131,28 @@ def test_cli_default_previews_then_writes(
     assert (tmp_path / "src" / "default" / "persdict.dat.dicmerge.bak").exists()
 
 
+def test_cli_skips_prompt_when_nothing_to_write(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _write_config(tmp_path)
+    _source(tmp_path)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    (out_dir / "combined.txt").write_text("foo\nbar\n", encoding="utf-8")
+
+    def _unexpected(_prompt: str) -> str:
+        raise AssertionError("prompted despite nothing to write")
+
+    monkeypatch.setattr("builtins.input", _unexpected)
+    monkeypatch.setattr(sys, "argv", ["dicmerge", "--config", str(config)])
+    main()
+
+    out = capsys.readouterr().out
+    assert "Nothing to write" in out
+    assert "Nothing written." not in out
+    assert not (tmp_path / "src" / "default" / "persdict.dat.dicmerge.bak").exists()
+
+
 def test_cli_writes_report(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     config = _write_config(tmp_path)
     _source(tmp_path)
