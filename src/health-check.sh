@@ -309,7 +309,9 @@ else
     printf '%s\n' "$attrs" | awk '/Media and Data Integrity Errors|Error Information Log Entries|Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect/ {if ($NF + 0 > 0) f = 1} END {exit !f}' && counters_bad=1
 
     case "$health" in
-      "")      verdict=unavailable ;;
+      # a disk that cannot report health was not checked: report it as a
+      # finding (SMART_DEVICES excludes a known-benign device if needed)
+      "")      verdict=unavailable; dev_bad=1 ;;
       PASSED*) verdict=PASSED ;;
       *)       verdict="$health"; dev_bad=1 ;;
     esac
