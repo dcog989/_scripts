@@ -254,6 +254,8 @@ start_app() {
 }
 
 # current_mode - print the active DP-1 mode (e.g. 3840x2160@120), or nothing.
+# The refresh rate keeps its decimals (119.88) so `off` selects the same mode,
+# not a near neighbour listed with a whole-number rate.
 current_mode() {
     kscreen-doctor -o 2>/dev/null |
         sed 's/\x1b\[[0-9;]*m//g' |
@@ -262,7 +264,8 @@ current_mode() {
             inblock && match($0, /[0-9]+x[0-9]+@[0-9.]+\*/) {
                 tok = substr($0, RSTART, RLENGTH - 1)
                 split(tok, parts, "@")
-                printf "%s@%.0f\n", parts[1], parts[2]
+                sub(/\.0+$/, "", parts[2])
+                printf "%s@%s\n", parts[1], parts[2]
                 exit
             }
         ' || true
