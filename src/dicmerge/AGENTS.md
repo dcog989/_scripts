@@ -39,7 +39,8 @@ dicmerge, a Python package to scan, merge, and optionally write back custom user
 - Scan enabled sources from config (Codebook, Firefox, Obsidian, LibreOffice, KDE Sonnet, MarkdownRS, OpenCode, Thunderbird, Vim, Gedit)
 - Deduplicate case-insensitively (first occurrence wins)
 - Output plain text, one word per line, UTF-8
-- Write-back overwrites each source with the merged wordlist, creating a `.dicmerge.bak` backup first
+- Write-back overwrites each source with the merged wordlist, creating a `.dicmerge.bak` backup first; a source whose app is running is skipped
+- Chromium dictionary checksum (`checksum_v1 = <md5>`) is never scanned as a word and is recomputed on write-back
 - Manual execution only, no daemon or scheduler
 
 ### Command Line

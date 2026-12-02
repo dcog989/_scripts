@@ -3,7 +3,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from dicmerge.scanner.base import Scanner
+from dicmerge.scanner.base import Scanner, is_checksum_line
 from dicmerge.util import read_text_with_fallback
 
 _WORDS_KEY = re.compile(r"(?m)^words[ \t]*=[ \t]*\[")
@@ -19,7 +19,8 @@ class CodebookScanner(Scanner):
         words = data.get("words", [])
         if not isinstance(words, list) or not all(isinstance(word, str) for word in words):
             raise ValueError(f"{path}: 'words' must be a list of strings")
-        return words
+        # drop checksum lines that earlier runs merged in as words
+        return [word for word in words if not is_checksum_line(word)]
 
     def format_output(self, path: Path, words: list[str]) -> str:
         block = "words = [\n" + "".join(f"    {json.dumps(word)},\n" for word in words) + "]"

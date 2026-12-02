@@ -49,7 +49,9 @@ Written to `~/dicmerge/combined-<timestamp>.dic` (configurable under `output`): 
 
 `dicmerge` runs in two phases: preview, then write on confirmation. Each source file is backed up with a `.dicmerge.bak` suffix before it is overwritten.
 
-Filters (`min_length`, `max_length`, `allow_numbers`, `exclude_patterns`) apply to the output file only. Write-back always keeps every scanned word, so filtered words are never deleted from a source. If a dictionary app is running, the preview warns you to close it first.
+Filters (`min_length`, `max_length`, `allow_numbers`, `exclude_patterns`) apply to the output file only. Write-back always keeps every scanned word, so filtered words are never deleted from a source. If a dictionary app is running, the preview warns you and that source is skipped during write-back: the app holds its words in memory and would save over the file.
+
+Chromium-based dictionaries (Obsidian, OpenCode) end with a `checksum_v1 = <md5>` line. It is never treated as a word, and write-back recomputes it for the merged list; the app discards the whole dictionary when the checksum does not match.
 
 ---
 

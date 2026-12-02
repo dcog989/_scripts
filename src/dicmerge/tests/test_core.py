@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 
 import yaml
@@ -507,9 +508,71 @@ def test_run_warns_about_running_apps(tmp_path: Path, monkeypatch):
     d.mkdir(parents=True)
     (d / "persdict.dat").write_text("foo\n", encoding="utf-8")
 
-    monkeypatch.setattr("dicmerge.core.shutil.which", lambda _name: "/usr/bin/pgrep")
-    monkeypatch.setattr("dicmerge.core._process_running", lambda _pgrep, _name: True)
+    monkeypatch.setattr("dicmerge.core._app_running", lambda _name: True)
 
     result = run(config_path=config_path)
 
-    assert result["warnings"] == ["firefox is running; close it before write-back"]
+    assert result["warnings"] == ["firefox is running; its dictionary is skipped during write-back"]
+
+
+CHECKSUM_EMPTY = "d41d8cd98f00b204e9800998ecf8427e"
+
+
+def test_run_write_back_keeps_checksum_out_of_other_sources(tmp_path: Path):
+    config_path, src, _ = _make_config(tmp_path)
+
+    ff_dir = src / "firefox" / "default"
+    ff_dir.mkdir(parents=True)
+    ff_file = ff_dir / "persdict.dat"
+    ff_file.write_text("foo\n", encoding="utf-8")
+
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    cfg["sources"]["opencode"] = {
+        "enabled": True,
+        "paths": [str(src / "opencode" / "Custom Dictionary.txt")],
+    }
+    cfg["write_back"]["create_backup"] = False
+    config_path.write_text(yaml.dump(cfg), encoding="utf-8")
+
+    oc_dir = src / "opencode"
+    oc_dir.mkdir(parents=True)
+    oc_file = oc_dir / "Custom Dictionary.txt"
+    digest = hashlib.md5(b"bar\n", usedforsecurity=False).hexdigest()
+    oc_file.write_text(f"bar\nchecksum_v1 = {digest}", encoding="utf-8")
+
+    run(config_path=config_path, write_back=True)
+
+    assert ff_file.read_text(encoding="utf-8") == "foo\nbar\n"
+    words, _, checksum = oc_file.read_text(encoding="utf-8").rpartition("checksum_v1 = ")
+    assert words == "foo\nbar\n"
+    assert checksum == hashlib.md5(words.encode("utf-8"), usedforsecurity=False).hexdigest()
+
+
+def test_run_write_back_skips_source_whose_app_is_running(tmp_path: Path, monkeypatch):
+    config_path, src, _ = _make_config(tmp_path)
+
+    ff_dir = src / "firefox" / "default"
+    ff_dir.mkdir(parents=True)
+    ff_file = ff_dir / "persdict.dat"
+    ff_file.write_text("foo\n", encoding="utf-8")
+
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    cfg["sources"]["libreoffice"] = {
+        "enabled": True,
+        "paths": [str(src / "libreoffice/*.dic")],
+    }
+    cfg["write_back"]["create_backup"] = False
+    config_path.write_text(yaml.dump(cfg), encoding="utf-8")
+
+    lo_dir = src / "libreoffice"
+    lo_dir.mkdir(parents=True)
+    lo_file = lo_dir / "custom.dic"
+    lo_file.write_text("OOoUserDict1\nlang: en-US\ntype: positive\nreplacement: \nbar\n", encoding="utf-8")
+
+    monkeypatch.setattr("dicmerge.core._app_running", lambda name: name == "firefox")
+
+    result = run(config_path=config_path, write_back=True)
+
+    assert result["write_back_skipped"] == ["firefox"]
+    assert result["write_back_stats"] == {"libreoffice": [("custom.dic", 1)]}
+    assert ff_file.read_text(encoding="utf-8") == "foo\n"

@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -232,3 +233,54 @@ def test_libreoffice_format_output_preserves_header(tmp_path: Path):
     rendered = LibreOfficeScanner().format_output(f, ["Haus", "Baum"])
 
     assert rendered == "OOoUserDict1\nlang: de-DE\ntype: positive\nreplacement: \nHaus\nBaum\n"
+
+
+CHECKSUM_EMPTY = "d41d8cd98f00b204e9800998ecf8427e"
+
+
+def test_plaintext_read_skips_checksum_line(tmp_path: Path):
+    f = tmp_path / "Custom Dictionary.txt"
+    f.write_text(f"foo\nbar\nchecksum_v1 = {CHECKSUM_EMPTY}", encoding="utf-8")
+
+    assert Scanner().read(f) == ["foo", "bar"]
+
+
+def test_plaintext_read_drops_checksum_merged_as_a_word(tmp_path: Path):
+    f = tmp_path / "persdict.dat"
+    f.write_text("foo\nchecksum_v1 = 7d8cd7a58f48fdb49d576e47e6fc7e8e\nbar\n", encoding="utf-8")
+
+    assert Scanner().read(f) == ["foo", "bar"]
+
+
+def test_plaintext_format_output_keeps_checksum_trailer(tmp_path: Path):
+    f = tmp_path / "Custom Dictionary.txt"
+    f.write_text(f"old\nchecksum_v1 = {hashlib.md5(b'old\n', usedforsecurity=False).hexdigest()}", encoding="utf-8")
+
+    content = Scanner().format_output(f, ["foo", "bar"])
+
+    digest = hashlib.md5(b"foo\nbar\n", usedforsecurity=False).hexdigest()
+    assert content == f"foo\nbar\nchecksum_v1 = {digest}"
+
+
+def test_plaintext_format_output_plain_when_checksum_is_stale(tmp_path: Path):
+    f = tmp_path / "persdict.dat"
+    f.write_text(f"foo\nchecksum_v1 = {CHECKSUM_EMPTY}", encoding="utf-8")
+
+    assert Scanner().format_output(f, ["foo", "bar"]) == "foo\nbar\n"
+
+
+def test_plaintext_format_output_writes_no_checksum_for_plain_file(tmp_path: Path):
+    f = tmp_path / "persdict.dat"
+    f.write_text("foo\n", encoding="utf-8")
+
+    assert Scanner().format_output(f, ["foo", "bar"]) == "foo\nbar\n"
+
+
+def test_codebook_read_drops_checksum_merged_as_a_word(tmp_path: Path):
+    f = tmp_path / "codebook.toml"
+    f.write_text(
+        f'words = [\n    "foo",\n    "checksum_v1 = {CHECKSUM_EMPTY}",\n]\n',
+        encoding="utf-8",
+    )
+
+    assert CodebookScanner().read(f) == ["foo"]

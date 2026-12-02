@@ -12,12 +12,16 @@ from dicmerge.output import expand_output_path, render_words, write_text_atomic,
 from dicmerge.scanner import get_scanner
 from dicmerge.scanner.discovery import discover_source_files
 
-_APP_PROCESSES: dict[str, tuple[str, ...]] = {
-    "firefox": ("firefox",),
-    "thunderbird": ("thunderbird",),
-    "libreoffice": ("soffice.bin",),
-    "gedit": ("gedit",),
-    "obsidian": ("obsidian",),
+_APP_PROCESSES: dict[str, tuple[str, str]] = {
+    # pgrep flag and pattern: -x matches the process name, -f the command line.
+    "firefox": ("-x", "firefox"),
+    "thunderbird": ("-x", "thunderbird"),
+    "libreoffice": ("-x", "soffice.bin"),
+    "gedit": ("-x", "gedit"),
+    "obsidian": ("-x", "obsidian"),
+    # The desktop app runs as a generic electron process; match its profile flag
+    # (the CLI runs from the same directory but owns no dictionary).
+    "opencode": ("-f", r"--user-data-dir=.*ai\.opencode\.desktop"),
 }
 
 
@@ -28,6 +32,7 @@ class RunResult(TypedDict):
     total_filtered: int
     total_unique: int
     write_back_stats: dict[str, list[tuple[str, int]]]
+    write_back_skipped: list[str]
     output_path: str
     warnings: list[str]
 
@@ -57,6 +62,11 @@ class _ScanResult(NamedTuple):
     words: list[str]
 
 
+class _WriteBackResult(NamedTuple):
+    stats: dict[str, list[tuple[str, int]]]
+    skipped: list[str]
+
+
 def prepare(config_path: Path | None = None) -> Prepared:
     config = load_config(config_path)
     discovered = discover_source_files(config)
@@ -84,7 +94,7 @@ def prepare(config_path: Path | None = None) -> Prepared:
         dry_run=True,
         failed=scanned.failed,
         scanned=scanned.scanned,
-    )
+    ).stats
 
     return {
         "config": config,
@@ -114,8 +124,9 @@ def write(
         _write_output(prepared["output_path"], prepared["output_words"])
 
     write_back_stats: dict[str, list[tuple[str, int]]] = {}
+    write_back_skipped: list[str] = []
     if write_back:
-        write_back_stats = _write_back(
+        written = _write_back(
             prepared["discovered"],
             prepared["write_back_words"],
             prepared["config"],
@@ -123,6 +134,8 @@ def write(
             failed=prepared["failed"],
             scanned=prepared["scanned"],
         )
+        write_back_stats = written.stats
+        write_back_skipped = written.skipped
 
     return {
         "source_stats": prepared["source_stats"],
@@ -131,6 +144,7 @@ def write(
         "total_filtered": prepared["total_filtered"],
         "total_unique": len(prepared["output_words"]),
         "write_back_stats": write_back_stats,
+        "write_back_skipped": write_back_skipped,
         "output_path": str(prepared["output_path"]),
         "warnings": prepared["warnings"],
     }
@@ -178,19 +192,21 @@ def _scan_sources(discovered: dict[str, list[Path]]) -> _ScanResult:
 
 
 def _running_app_warnings(discovered: dict[str, list[Path]]) -> list[str]:
+    return [
+        f"{name} is running; its dictionary is skipped during write-back"
+        for name in _APP_PROCESSES
+        if discovered.get(name) and _app_running(name)
+    ]
+
+
+def _app_running(name: str) -> bool:
+    spec = _APP_PROCESSES.get(name)
     pgrep = shutil.which("pgrep")
-    if pgrep is None:
-        return []
-    warnings: list[str] = []
-    for name, processes in _APP_PROCESSES.items():
-        if discovered.get(name) and any(_process_running(pgrep, process) for process in processes):
-            warnings.append(f"{name} is running; close it before write-back")
-    return warnings
-
-
-def _process_running(pgrep: str, name: str) -> bool:
+    if spec is None or pgrep is None:
+        return False
+    flag, pattern = spec
     result = subprocess.run(  # noqa: S603
-        [pgrep, "-x", name],
+        [pgrep, flag, "--", pattern],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -213,11 +229,17 @@ def _write_back(
     dry_run: bool,
     failed: set[Path],
     scanned: dict[Path, list[str]],
-) -> dict[str, list[tuple[str, int]]]:
+) -> _WriteBackResult:
     stats: dict[str, list[tuple[str, int]]] = {}
+    skipped: list[str] = []
     errors: list[str] = []
 
     for name, files in discovered.items():
+        # A running app keeps the dictionary in memory and saves over the file.
+        if not dry_run and _app_running(name):
+            get_logger().warning("%s: app is running, write-back skipped", name)
+            skipped.append(name)
+            continue
         for path in files:
             if _should_skip_rws(name, path):
                 continue
@@ -240,7 +262,7 @@ def _write_back(
 
     if errors:
         raise WriteBackError("Cannot write back to: " + "; ".join(errors))
-    return stats
+    return _WriteBackResult(stats, skipped)
 
 
 def _has_pending(

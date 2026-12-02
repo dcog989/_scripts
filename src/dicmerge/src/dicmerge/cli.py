@@ -94,11 +94,13 @@ def main() -> None:
         sys.exit(e.exit_code)
 
     say(f"\nWritten: {result['output_path']}")
-    if result["write_back_stats"]:
+    if result["write_back_stats"] or result["write_back_skipped"]:
         say("\nWrite-back:")
         for name, entries in sorted(result["write_back_stats"].items()):
             for filename, count in entries:
                 say(f"  ✓ {name}: {filename} → {count} new words")
+        for name in result["write_back_skipped"]:
+            say(f"  ⚠ {name}: skipped, the app is running")
     say("\nDone.")
     say(f"Report: {report_file}")
     save_report()
