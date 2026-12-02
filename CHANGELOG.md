@@ -3,6 +3,21 @@
 Version history of notable project changes, using [conventional commits](https://www.conventionalcommits.org/):
 
 - - -
+## v0.4.1 - 2026-12-02
+#### Bug Fixes
+- (**lact-gaming**) register restarted apps in an app scope - (870adba) - dcog989
+#### Documentation
+- (**readme**) document just recipes and lact-gaming app scopes - (5646b26) - dcog989
+- agents.md refined - (cc8bd04) - dcog989
+#### CI
+- disable setup-go module cache - (6790752) - dcog989
+- remove uv from dependabot - (e4224f0) - dcog989
+#### Chores
+- (**deps**) bump actions/setup-go from 7.0.0 to 7.1.0 - (38ced33) - dependabot[bot]
+- updates - (3df6f55) - dcog989
+
+- - -
+
 ## v0.4.0 - 2026-11-28
 #### CI
 - (**scripts**) sync scaffold workflows and enable shellcheck - (aa14d87) - dcog989
