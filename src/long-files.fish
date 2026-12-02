@@ -43,36 +43,43 @@ function long-files --description 'Recurse project directory for over-sized file
 
     # PDFs and lock files are excluded by extension; grep -I skips other binary
     # files, so there is still no extension whitelist.
-    fd -t f -E '*.[pP][dD][fF]' -E '*.[lL][oO][cC][kK]' --search-path "$base" -0 | xargs -0 -r grep -lIZ '' | xargs -0 -r wc -l | awk -v roots="$root_list" -v project="$project" -v base="$base" -v limit="$limit" '
-        BEGIN { n = split(roots, R, "\001"); off = (base == "/" ? 1 : length(base) + 1) }
-        {
-            count = $1
-            # strip only the count prefix: rebuilding $0 from fields collapses
-            # runs of spaces inside the path
-            path = $0
-            sub(/^[ \t]*[0-9]+[ \t]+/, "", path)
-            if (path == "total") next
-            if (count <= limit) next
-            if (project != "") {
-                best = project
-            } else {
-                best = ""
-                for (i = 1; i <= n; i++) {
-                    if (index(path, R[i] "/") == 1 && length(R[i]) > length(best)) {
-                        best = R[i]
+    # Names stay NUL-terminated: a name may contain a newline, which wc's
+    # line-based output cannot carry, so each file's lines are counted here
+    # (a final line without a newline still counts, unlike wc -l).
+    fd -t f -E '*.[pP][dD][fF]' -E '*.[lL][oO][cC][kK]' --search-path "$base" -0 | xargs -0 -r grep -lIZ '' | awk -v RS='\0' -v roots="$root_list" -v project="$project" -v base="$base" -v limit="$limit" '
+        BEGIN {
+            n = split(roots, R, "\001")
+            off = (base == "/" ? 1 : length(base) + 1)
+            while ((getline name) > 0) files[++count] = name
+            RS = "\n"
+            ORS = "\0"
+            for (i = 1; i <= count; i++) {
+                lines = 0
+                while ((getline line < files[i]) > 0) lines++
+                close(files[i])
+                if (lines <= limit) continue
+                path = files[i]
+                if (project != "") {
+                    best = project
+                } else {
+                    best = ""
+                    for (j = 1; j <= n; j++) {
+                        if (index(path, R[j] "/") == 1 && length(R[j]) > length(best)) {
+                            best = R[j]
+                        }
+                    }
+                    if (best != "") {
+                        best = substr(best, off + 1)
+                    } else {
+                        # Group = first path component under base.
+                        rel = substr(path, off + 1)
+                        if (index(rel, "/") == 0) best = "."
+                        else { split(rel, parts, "/"); best = parts[1] }
                     }
                 }
-                if (best != "") {
-                    best = substr(best, off + 1)
-                } else {
-                    # Group = first path component under base.
-                    rel = substr(path, off + 1)
-                    if (index(rel, "/") == 0) best = "."
-                    else { split(rel, parts, "/"); best = parts[1] }
-                }
+                print best "\001" lines "\001" path
             }
-            print best "\001" count "\001" path
-        }' | sort -t "$sep" -k1,1 -k2,2nr | awk -F "$sep" -v limit="$limit" -v span="$span" '
+        }' | sort -z -t "$sep" -k1,1 -k2,2nr | awk -v RS='\0' -F "$sep" -v limit="$limit" -v span="$span" '
     function paint(c,   t, g) {
         t = (c - limit) / span
         if (t < 0) t = 0
