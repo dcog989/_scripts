@@ -11,8 +11,8 @@
 #     (only rows whose id also exists in session_v2, so no history is lost).
 #  3. Back up the DB (gzipped) to ~/Downloads before anything is written.
 #  4. Optionally prune sessions with no activity for SESSION_MAX_AGE_DAYS.
-#  5. Sweep rows no cascading FK covers: legacy message/part, todo, job and
-#     content-addressed blobs left behind by the deletes above.
+#  5. Sweep rows no cascading FK covers: legacy message/part, todo, job,
+#     automation and content-addressed blobs left behind by the deletes above.
 #  6. Delete snapshot/<project-id>/ git dirs for projects no longer in the DB.
 #  7. Rotate/truncate opencode.log and this script's own maintenance.log when
 #     they grow past LOG_MAX_MB.
@@ -181,9 +181,12 @@ oc_running() {
   pgrep -f '(^|/)(opencode|opencode-cli)( |$)|opencode-desktop|ai\.opencode\.desktop' >/dev/null
 }
 
+# A root that is not mounted says nothing about whether its paths still exist,
+# so its paths never count as dead.
 under_roots() {
   local p="$1" r
   for r in "${ROOTS[@]}"; do
+    [ -d "$r" ] || continue
     case "$p" in "$r"|"$r"/*) return 0;; esac
   done
   return 1
@@ -257,7 +260,11 @@ fi
 
 tmp="$TMPD/dead_paths"; ripe="$TMPD/ripe"; newstate="$TMPD/newstate"
 
-for pair in "session directory" "session_v2 directory" "project worktree" "project_directory directory" "worktree directory"; do
+for r in "${ROOTS[@]}"; do
+  [ -d "$r" ] || warn "root missing, its paths are not treated as dead: $r"
+done
+
+for pair in "session directory" "session_v2 directory" "project worktree" "project_directory directory" "worktree directory" "automation directory"; do
   read -r table column <<< "$pair"
   # columns come and go between OpenCode versions; skip a pair that no longer exists
   sqlite3 "$DB" "SELECT 1 FROM pragma_table_info('$table') WHERE name='$column';" | grep -qx 1 || continue
@@ -477,9 +484,10 @@ fi
 
 # --------------------------------------------------------------- orphan sweep
 # Rows no cascading FK covers: `todo` still points at the legacy session table,
-# `job` has no FK at all, `blob` is only cascaded *to* (deleting a blob_ref does
-# not delete its blob), and legacy message/part have no FKs either. One sweep
-# after every delete path keeps all of them from accumulating.
+# `job` and `automation` have no FK at all, `blob` is only cascaded *to*
+# (deleting a blob_ref does not delete its blob), and legacy message/part have
+# no FKs either. One sweep after every delete path keeps all of them from
+# accumulating.
 # instruction_blob is left alone: nothing references it by column, so the only
 # way to tell a live row from a dead one is the JSON inside instruction_entry.
 if [ "$skip_db" = 0 ]; then
@@ -496,7 +504,7 @@ live = " UNION ".join(f"SELECT id FROM {t}" for t in ("session", "session_v2") i
 targets = []
 if live:
     targets += [(t, f"session_id NOT IN ({live})")
-                for t in ("todo", "job", "message", "part") if has(t, "session_id")]
+                for t in ("todo", "job", "automation", "message", "part") if has(t, "session_id")]
 if has("blob", "hash") and has("blob_ref", "hash"):
     targets.append(("blob", "hash NOT IN (SELECT hash FROM blob_ref)"))
 
