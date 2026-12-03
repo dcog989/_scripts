@@ -66,11 +66,21 @@ EOF
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    -q|--quick) QUICK=1 ;;
-    -v|--verbose) VERBOSE=1; FILTER=0 ;;
-    --no-sudo)  USE_SUDO=0 ;;
-    -h|--help)  usage; exit 0 ;;
-    *) printf 'health-check: unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+  -q | --quick) QUICK=1 ;;
+  -v | --verbose)
+    VERBOSE=1
+    FILTER=0
+    ;;
+  --no-sudo) USE_SUDO=0 ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    printf 'health-check: unknown option: %s\n' "$1" >&2
+    usage >&2
+    exit 2
+    ;;
   esac
   shift
 done
@@ -93,8 +103,8 @@ finish() {
     printf '\n=== %s ===\n  none\n' "$title"
   fi
   case "$prob" in
-    auto) [ -n "$body" ] && problems=$((problems + 1)) ;;
-    1)    problems=$((problems + 1)) ;;
+  auto) [ -n "$body" ] && problems=$((problems + 1)) ;;
+  1) problems=$((problems + 1)) ;;
   esac
 }
 
@@ -121,7 +131,7 @@ build_ignore_re() {
         return 2
       fi
       pats+=("$line")
-    done < "$IGNORE_FILE"
+    done <"$IGNORE_FILE"
   fi
   local IFS='|'
   printf '%s' "${pats[*]}"
@@ -145,7 +155,7 @@ elif [ "$USE_SUDO" -eq 1 ]; then
   fi
 fi
 
-run_priv() { if [ -z "$SUDO" ]; then "$@"; else "$SUDO" "$@"; fi }
+run_priv() { if [ -z "$SUDO" ]; then "$@"; else "$SUDO" "$@"; fi; }
 
 # --- header -----------------------------------------------------------------
 printf 'health-check: %s  kernel %s  %s\n' "$(hostname)" "$(uname -r)" "$(date '+%Y-%m-%d %H:%M %z')"
@@ -309,11 +319,17 @@ else
     printf '%s\n' "$attrs" | awk '/Media and Data Integrity Errors|Error Information Log Entries|Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect/ {if ($NF + 0 > 0) f = 1} END {exit !f}' && counters_bad=1
 
     case "$health" in
-      # a disk that cannot report health was not checked: report it as a
-      # finding (SMART_DEVICES excludes a known-benign device if needed)
-      "")      verdict=unavailable; dev_bad=1 ;;
-      PASSED*) verdict=PASSED ;;
-      *)       verdict="$health"; dev_bad=1 ;;
+    # a disk that cannot report health was not checked: report it as a
+    # finding (SMART_DEVICES excludes a known-benign device if needed)
+    "")
+      verdict=unavailable
+      dev_bad=1
+      ;;
+    PASSED*) verdict=PASSED ;;
+    *)
+      verdict="$health"
+      dev_bad=1
+      ;;
     esac
     [ "$counters_bad" -eq 1 ] && dev_bad=1
     [ "$dev_bad" -eq 1 ] && bad=1

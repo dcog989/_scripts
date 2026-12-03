@@ -13,6 +13,8 @@
 # - Edit this header in `~/Projects/.scaffold/template/_lang_root/*/justfile.jinja` first, then the repos.
 # --- end just conventions -----------------------------------------------------------
 
+import? 'format.just'
+
 #----------------------------------------------------------------------
 # The Python project lives in src/dicmerge; its recipes run there.
 dir := "src/dicmerge"
@@ -58,7 +60,7 @@ doctor:
     #!/bin/sh
     set -u
     missing=0
-    for tool in actionlint bash cog fish git just shellcheck sqlite3 uv zizmor; do
+    for tool in actionlint bash cog fish git just shellcheck sqlite3 uv zizmor shfmt taplo yamlfmt; do
         if command -v "$tool" >/dev/null 2>&1; then
             printf 'ok      %s\n' "$tool"
         else
@@ -70,13 +72,13 @@ doctor:
 
 #----------------------------------------------------------------------
 # Rewrite formatting.
-format:
+format: format-config
     cd {{ dir }} && uv run --locked ruff format src tests ../music
     just --fmt
 
 #----------------------------------------------------------------------
 # Fail if anything needs formatting.
-format-check:
+format-check: format-config-check
     cd {{ dir }} && uv run --locked ruff format --check src tests ../music
     just --fmt --check
 

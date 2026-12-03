@@ -15,7 +15,7 @@ printf '#!/bin/sh\nexit 1\n' >"$work/bin/pgrep"
 chmod +x "$work/bin/pgrep"
 
 new_db() { # <db path>
-    sqlite3 "$1" <<'SQL'
+  sqlite3 "$1" <<'SQL'
 PRAGMA foreign_keys = ON;
 CREATE TABLE project (id TEXT PRIMARY KEY, worktree TEXT);
 CREATE TABLE project_directory (project_id TEXT, directory TEXT, type TEXT);
@@ -34,27 +34,29 @@ SQL
 }
 
 run_maintenance() { # <oc dir> <state dir> <roots> <log>
-    if ! ROOTS="$3" OC_DIR="$1" OC_STATE="$2" SNAP_DIR="$2/snap" \
-        BACKUP=0 DEAD_GRACE_DAYS=0 SESSION_MAX_AGE_DAYS=0 DO_VACUUM=0 LOG_MAX_MB=0 \
-        PATH="$work/bin:$PATH" \
-        bash "$script" >"$4" 2>&1; then
-        printf 'FAIL: opencode-maintenance.sh exited non-zero\n' >&2
-        cat "$4" >&2
-        exit 1
-    fi
+  if ! ROOTS="$3" OC_DIR="$1" OC_STATE="$2" SNAP_DIR="$2/snap" \
+    BACKUP=0 DEAD_GRACE_DAYS=0 SESSION_MAX_AGE_DAYS=0 DO_VACUUM=0 LOG_MAX_MB=0 \
+    PATH="$work/bin:$PATH" \
+    bash "$script" >"$4" 2>&1; then
+    printf 'FAIL: opencode-maintenance.sh exited non-zero\n' >&2
+    cat "$4" >&2
+    exit 1
+  fi
 }
 
 check() { # <db> <sql> <expected> <what>
-    local got
-    got=$(sqlite3 "$1" "$2")
-    if [ "$got" != "$3" ]; then
-        printf 'FAIL: %s: expected %s, got %s\n' "$4" "$3" "$got" >&2
-        exit 1
-    fi
+  local got
+  got=$(sqlite3 "$1" "$2")
+  if [ "$got" != "$3" ]; then
+    printf 'FAIL: %s: expected %s, got %s\n' "$4" "$3" "$got" >&2
+    exit 1
+  fi
 }
 
 # --- dead paths lose their rows, live paths keep theirs ----------------------
-oc="$work/oc"; state="$work/state"; db="$oc/opencode.db"
+oc="$work/oc"
+state="$work/state"
+db="$oc/opencode.db"
 mkdir -p "$oc" "$state" "$work/roots/live"
 new_db "$db"
 sqlite3 "$db" <<SQL
@@ -96,7 +98,9 @@ check "$db" "SELECT count(*) FROM project WHERE id = 'p-keep'" 1 "project with l
 check "$db" "SELECT count(*) FROM session_v2 WHERE id = 's-keep'" 1 "session outside the dead worktree kept"
 
 # --- a missing root means "not mounted", not "deleted" ----------------------
-oc2="$work/oc2"; state2="$work/state2"; db2="$oc2/opencode.db"
+oc2="$work/oc2"
+state2="$work/state2"
+db2="$oc2/opencode.db"
 mkdir -p "$oc2" "$state2"
 new_db "$db2"
 sqlite3 "$db2" <<SQL
