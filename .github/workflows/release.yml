@@ -11,9 +11,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  COG_VERSION: 7.0.0
-
 jobs:
   release:
     name: Publish release
@@ -26,10 +23,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Install cocogitto
+      - name: Check the tag matches the dicmerge version
         run: |
-          curl -fsSL "https://github.com/cocogitto/cocogitto/releases/download/${COG_VERSION}/cocogitto-${COG_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin --strip-components=1 x86_64-unknown-linux-musl/cog
+          version="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/dicmerge/src/dicmerge/__init__.py | head -n 1)"
+          if [ "${GITHUB_REF_NAME}" != "v$version" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match __version__ v$version: run 'cog bump'" >&2
+            exit 1
+          fi
       - name: Check CHANGELOG.md is committed
         run: |
           if ! git cat-file -e "${GITHUB_REF_NAME}:CHANGELOG.md"; then
@@ -40,7 +40,16 @@ jobs:
         with:
           tool: just
       - name: Generate release notes
-        run: just changelog "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+        run: |
+          awk -v tag="$GITHUB_REF_NAME" '
+            index($0, "## " tag " ") == 1 { inside = 1; next }
+            inside && ($0 ~ /^## v/ || $0 == "- - -") { exit }
+            inside { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md" || {
+            echo "CHANGELOG.md has no notes for ${GITHUB_REF_NAME}: run 'cog bump' before tagging" >&2
+            exit 1
+          }
       - name: Build source archive
         run: git archive --format=tar.gz --prefix="${GITHUB_REF_NAME}/" -o "scripts-${GITHUB_REF_NAME}.tar.gz" "$GITHUB_REF_NAME"
       - name: Publish release
