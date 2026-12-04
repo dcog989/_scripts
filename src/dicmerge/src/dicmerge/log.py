@@ -1,8 +1,9 @@
 import logging
 import logging.handlers
-from pathlib import Path
 
-LOG_DIR = Path("~/.local/share/dicmerge").expanduser()
+from dicmerge.config import DATA_DIR
+
+LOG_DIR = DATA_DIR
 MAX_BYTES = 1_000_000
 BACKUP_COUNT = 1
 

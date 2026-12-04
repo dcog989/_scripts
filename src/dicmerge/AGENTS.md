@@ -24,15 +24,15 @@ dicmerge, a Python package to scan, merge, and optionally write back custom user
 
 ### Key Files
 
-| Path                                | Purpose            |
-| ----------------------------------- | ------------------ |
-| `src/dicmerge/`                     | Package source     |
-| `tests/`                            | pytest suite       |
-| `pyproject.toml`                    | Project config     |
-| `~/.config/dicmerge/config.yaml`    | User configuration |
-| `~/dicmerge/combined-*.dic`         | Merged output      |
-| `~/.local/share/dicmerge/debug.log` | Debug log          |
-| `~/dicmerge/dicmerge-*.log`         | Run report         |
+| Path                             | Purpose            |
+| -------------------------------- | ------------------ |
+| `src/dicmerge/`                  | Package source     |
+| `tests/`                         | pytest suite       |
+| `pyproject.toml`                 | Project config     |
+| `~/.config/dicmerge/config.yaml` | User configuration |
+| `~/dicmerge/combined-*.dic`      | Merged output      |
+| `~/dicmerge/debug.log`           | Debug log          |
+| `~/dicmerge/dicmerge-*.log`      | Run report         |
 
 ### Core Behaviors
 

@@ -8,7 +8,9 @@ import yaml
 from dicmerge.exceptions import ConfigError
 
 DEFAULT_CONFIG_PATH = Path("~/.config/dicmerge/config.yaml").expanduser()
-DEFAULT_OUTPUT_PATH = "~/dicmerge/combined-%Y%m%d-%H%M%S.dic"
+_DATA_DIR = Path("~/dicmerge")
+DATA_DIR = _DATA_DIR.expanduser()
+DEFAULT_OUTPUT_PATH = str(_DATA_DIR / "combined-%Y%m%d-%H%M%S.dic")
 
 
 class OutputConfig(TypedDict):

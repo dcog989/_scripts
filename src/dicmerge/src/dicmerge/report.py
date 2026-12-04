@@ -1,9 +1,10 @@
 from datetime import datetime
 from pathlib import Path
 
+from dicmerge.config import DATA_DIR
 from dicmerge.log import get_logger
 
-REPORT_DIR = Path("~/dicmerge").expanduser()
+REPORT_DIR = DATA_DIR
 _TIMESTAMP_FORMAT = "%Y%m%d-%H%M%S"
 
 
