@@ -3,6 +3,21 @@
 Version history of notable project changes, using [conventional commits](https://www.conventionalcommits.org/):
 
 - - -
+## v0.4.3 - 2026-12-05
+#### Bug Fixes
+- (**dicmerge**) keep the debug log under ~/dicmerge - (ace6f14) - dcog989
+- (**repository-clean**) match taplo excludes in nested directories - (7423cf5) - dcog989
+#### Continuous Integration
+- (**release**) extract notes from CHANGELOG and verify the tag version - (8456b59) - dcog989
+#### Miscellaneous Chores
+- (**deps**) set dependabot commit prefix - (fd4d939) - dcog989
+- (**deps**) bump astral-sh/setup-uv from 10.4.0 to 10.4.1 - (b345790) - dependabot[bot]
+- (**deps**) bump taiki-e/install-action from 2.90.11 to 2.90.12 - (cbca653) - dependabot[bot]
+- sync formatter setup from scaffold - (73355a1) - dcog989
+- sync .gitignore from scaffold - (8319efe) - dcog989
+
+- - -
+
 ## v0.4.2 - 2026-12-02
 #### Bug Fixes
 - (**big-files**) keep a name containing a newline in one record - (f03505c) - dcog989
