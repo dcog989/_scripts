@@ -78,9 +78,13 @@ format: format-config
 
 #----------------------------------------------------------------------
 # Fail if anything needs formatting.
-format-check: format-config-check
-    cd {{ dir }} && uv run --locked ruff format --check src tests ../music
+format-check: format-config-check format-check-py
     just --fmt --check
+
+#----------------------------------------------------------------------
+# Fail if Python files need formatting; no shfmt, taplo or yamlfmt needed.
+format-check-py:
+    cd {{ dir }} && uv run --locked ruff format --check src tests ../music
 
 #----------------------------------------------------------------------
 # Create or refresh the dicmerge environment.
