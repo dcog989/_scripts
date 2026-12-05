@@ -3,6 +3,12 @@
 Version history of notable project changes, using [conventional commits](https://www.conventionalcommits.org/):
 
 - - -
+## v0.4.4 - 2026-12-05
+#### Bug Fixes
+- (**scripts**) narrow dicmerge CI format check to ruff - (85c0b7e) - dcog989
+
+- - -
+
 ## v0.4.3 - 2026-12-05
 #### Bug Fixes
 - (**dicmerge**) keep the debug log under ~/dicmerge - (ace6f14) - dcog989
