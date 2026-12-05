@@ -37,7 +37,7 @@ jobs:
         run: uv sync --all-groups --locked
       # The justfile owns the lint set; running it here keeps CI and `just lint` from drifting.
       - name: Lint, format check and types
-        run: just lint && just format-check
+        run: just lint && just format-check-py
 
   test:
     name: Test (coverage gate)
