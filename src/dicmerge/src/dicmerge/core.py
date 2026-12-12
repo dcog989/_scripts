@@ -8,7 +8,7 @@ from dicmerge.config import Config, FiltersConfig, load_config
 from dicmerge.dedup import deduplicate
 from dicmerge.exceptions import NoSourcesError, OutputError, WriteBackError
 from dicmerge.log import get_logger
-from dicmerge.output import expand_output_path, render_words, write_text_atomic, write_words
+from dicmerge.output import expand_output_path, latest_output_match, render_words, write_text_atomic, write_words
 from dicmerge.scanner import get_scanner
 from dicmerge.scanner.discovery import discover_source_files
 
@@ -110,7 +110,7 @@ def prepare(config_path: Path | None = None) -> Prepared:
         "write_back_words": write_back_words,
         "output_path": output_path,
         "write_back_preview": preview,
-        "pending": _has_pending(output_path, output_words, preview),
+        "pending": _has_pending(config["output"]["path"], output_path, output_words, preview),
     }
 
 
@@ -266,14 +266,18 @@ def _write_back(
 
 
 def _has_pending(
+    output_pattern: str,
     output_path: Path,
     output_words: list[str],
     preview: dict[str, list[tuple[str, int]]],
 ) -> bool:
     if any(count for entries in preview.values() for _, count in entries):
         return True
+    latest = latest_output_match(output_pattern, output_path)
+    if latest is None:
+        return True
     try:
-        current = output_path.read_text(encoding="utf-8")
+        current = latest.read_text(encoding="utf-8")
     except OSError, UnicodeDecodeError:
         return True
     return current != render_words(output_words)

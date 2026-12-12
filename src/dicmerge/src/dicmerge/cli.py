@@ -135,18 +135,23 @@ def _print_report(prepared: Prepared, say: Callable[[str], None]) -> None:
         f"\nTotal unique words: {len(prepared['output_words'])} "
         f"(from {prepared['total_raw']} raw, {prepared['total_filtered']} after filters)"
     )
-    say(f"Output would be written to: {prepared['output_path']}")
+    if prepared["pending"]:
+        say(f"Output would be written to: {prepared['output_path']}")
+    else:
+        say(f"Output: {prepared['output_path']} (up to date)")
 
-    changes = [
+    rows = [
         (name, filename, count)
         for name, entries in prepared["write_back_preview"].items()
         for filename, count in entries
-        if count
     ]
-    if changes:
+    if rows:
         say("\nWrite-back (nothing written yet):")
-        for name, filename, count in sorted(changes):
-            say(f"  ✓ {name}: {filename} → {count} new words")
+        for name, filename, count in sorted(rows):
+            if count:
+                say(f"  ✓ {name}: {filename} → {count} new words")
+            else:
+                say(f"  · {name}: {filename} → up to date")
 
 
 def _print_sources(discovered: dict[str, list[Path]]) -> None:

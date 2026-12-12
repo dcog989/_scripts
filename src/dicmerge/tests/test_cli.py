@@ -14,9 +14,9 @@ def _report_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("dicmerge.report.REPORT_DIR", tmp_path / "reports")
 
 
-def _write_config(tmp_path: Path) -> Path:
+def _write_config(tmp_path: Path, output_path: str | None = None) -> Path:
     cfg = {
-        "output": {"path": str(tmp_path / "out" / "combined.txt"), "sort": False},
+        "output": {"path": output_path or str(tmp_path / "out" / "combined.txt"), "sort": False},
         "sources": {
             "firefox": {"enabled": True, "paths": [str(tmp_path / "src/*/persdict.dat")]},
             "codebook": {"enabled": False, "paths": []},
@@ -150,7 +150,29 @@ def test_cli_skips_prompt_when_nothing_to_write(
     out = capsys.readouterr().out
     assert "Nothing to write" in out
     assert "Nothing written." not in out
+    assert "persdict.dat → up to date" in out
     assert not (tmp_path / "src" / "default" / "persdict.dat.dicmerge.bak").exists()
+
+
+def test_cli_skips_prompt_when_timestamped_output_matches_latest_snapshot(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _write_config(tmp_path, str(tmp_path / "out" / "combined-%Y%m%d-%H%M%S.txt"))
+    _source(tmp_path)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    (out_dir / "combined-20260101-000000.txt").write_text("foo\nbar\n", encoding="utf-8")
+
+    def _unexpected(_prompt: str) -> str:
+        raise AssertionError("prompted despite an identical snapshot")
+
+    monkeypatch.setattr("builtins.input", _unexpected)
+    monkeypatch.setattr(sys, "argv", ["dicmerge", "--config", str(config)])
+    main()
+
+    out = capsys.readouterr().out
+    assert "Nothing to write" in out
+    assert "up to date" in out
 
 
 def test_cli_reports_empty_source_as_zero_words(

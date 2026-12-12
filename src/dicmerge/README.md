@@ -18,7 +18,7 @@ dicmerge --list-sources       # Show discovered dictionary files
 dicmerge --version            # Show version
 ```
 
-`dicmerge` scans, prints the preview, then asks `Write changes? [y/N]`; Enter or `n` writes nothing. Answering `y` writes the combined wordlist and overwrites every source dictionary (each gets a `.dicmerge.bak` copy first). When the output file and every source already match the merged wordlist, it reports nothing to write and skips the prompt.
+`dicmerge` scans, prints the preview, then asks `Write changes? [y/N]`; Enter or `n` writes nothing. Answering `y` writes the combined wordlist and overwrites every source dictionary (each gets a `.dicmerge.bak` copy first). When every source and the newest snapshot at the output path already match the merged wordlist, it reports nothing to write and skips the prompt.
 
 On first run, `~/.config/dicmerge/config.yaml` is created automatically with default settings.
 
@@ -43,7 +43,7 @@ Custom sources can be added under `custom_sources` in the config file; they acce
 
 ## Output
 
-Written to `~/dicmerge/combined-<timestamp>.dic` (configurable under `output`): one word per line, deduplicated case-insensitively, sorted, UTF-8. The path supports `strftime` tokens, so each run gets its own file; the default is `~/dicmerge/combined-%Y%m%d-%H%M%S.dic`.
+Written to `~/dicmerge/combined-<timestamp>.dic` (configurable under `output`): one word per line, deduplicated case-insensitively, sorted, UTF-8. The path supports `strftime` tokens, so each run that changes something gets its own file; the default is `~/dicmerge/combined-%Y%m%d-%H%M%S.dic`.
 
 ## Write-back
 

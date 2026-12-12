@@ -76,13 +76,13 @@ def test_apply_filters_combined():
     assert result == ["foo", "baz"]
 
 
-def _make_config(tmp_path: Path) -> tuple[Path, Path, Path]:
+def _make_config(tmp_path: Path, output_pattern: str | None = None) -> tuple[Path, Path, Path]:
     src = tmp_path / "sources"
     out = tmp_path / "output"
 
     cfg = {
         "output": {
-            "path": str(out / "combined.txt"),
+            "path": output_pattern or str(out / "combined.txt"),
             "sort": False,
         },
         "sources": {
@@ -472,6 +472,31 @@ def test_run_reports_failed_sources(tmp_path: Path, monkeypatch):
 
 def test_prepare_pending_when_output_missing(tmp_path: Path):
     config_path, src, _ = _make_config(tmp_path)
+    d = src / "firefox" / "default"
+    d.mkdir(parents=True)
+    (d / "persdict.dat").write_text("foo\nbar\n", encoding="utf-8")
+
+    assert prepare(config_path)["pending"] is True
+
+
+def test_prepare_not_pending_when_timestamped_output_matches_latest_snapshot(tmp_path: Path):
+    out = tmp_path / "output"
+    out.mkdir()
+    (out / "combined-20260101-000000.dic").write_text("foo\n", encoding="utf-8")
+    (out / "combined-20260102-000000.dic").write_text("foo\nbar\n", encoding="utf-8")
+    config_path, src, _ = _make_config(tmp_path, str(out / "combined-%Y%m%d-%H%M%S.dic"))
+    d = src / "firefox" / "default"
+    d.mkdir(parents=True)
+    (d / "persdict.dat").write_text("foo\nbar\n", encoding="utf-8")
+
+    assert prepare(config_path)["pending"] is False
+
+
+def test_prepare_pending_when_timestamped_output_differs_from_latest_snapshot(tmp_path: Path):
+    out = tmp_path / "output"
+    out.mkdir()
+    (out / "combined-20260102-000000.dic").write_text("foo\n", encoding="utf-8")
+    config_path, src, _ = _make_config(tmp_path, str(out / "combined-%Y%m%d-%H%M%S.dic"))
     d = src / "firefox" / "default"
     d.mkdir(parents=True)
     (d / "persdict.dat").write_text("foo\nbar\n", encoding="utf-8")
