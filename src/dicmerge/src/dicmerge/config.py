@@ -111,9 +111,9 @@ def _default_config() -> Config:
                 "enabled": True,
                 "paths": ["~/.config/libreoffice/4/user/wordbook/*.dic"],
             },
-            "markdownrs": {
+            "joto": {
                 "enabled": True,
-                "paths": ["~/.local/share/com.markdownrs.editor/custom-spelling.dic"],
+                "paths": ["~/.local/share/com.joto.editor/custom-spelling.dic"],
             },
             "opencode": {
                 "enabled": True,

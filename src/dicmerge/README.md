@@ -33,7 +33,7 @@ Each run also writes the report to `~/dicmerge/dicmerge-<timestamp>.log`.
 | Thunderbird | `~/.thunderbird/*/persdict.dat`                                                                                                                   |
 | Obsidian    | `~/Documents/Obsidian/*/*.dic`, `~/.config/obsidian/Custom Dictionary.txt`                                                                        |
 | LibreOffice | `~/.config/libreoffice/4/user/wordbook/*.dic`                                                                                                     |
-| MarkdownRS  | `~/.local/share/com.markdownrs.editor/custom-spelling.dic`                                                                                        |
+| Joto        | `~/.local/share/com.joto.editor/custom-spelling.dic`                                                                                              |
 | OpenCode    | `~/.config/ai.opencode.desktop/Custom Dictionary.txt`                                                                                             |
 | KDE Sonnet  | `~/.hunspell_<LANG>` (falls back to `~/.hunspell_*`)                                                                                              |
 | Vim/Neovim  | `~/.vim/spell/*.add`, `~/.config/nvim/spell/*.add`                                                                                                |
@@ -63,12 +63,12 @@ Run from this directory:
 just init                    # Create/refresh the dev environment
 uv tool upgrade --all        # global uv-installed tools
 uv tool upgrade dicmerge     # just dicmerge
-just update && uv sync # this project's Python deps (run in src/dicmerge)
-just run              # Run from source
-just lint            # Lint
-just format .         # Format
-just lint             # Type check
-just test                # Test
+just update && uv sync       # this project's Python deps (run in src/dicmerge)
+just run                     # Run from source
+just lint                    # Lint
+just format .                # Format
+just lint                    # Type check
+just test                    # Test
 uv clean                     # Clean build artifacts
 ```
 

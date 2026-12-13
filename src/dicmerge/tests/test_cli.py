@@ -20,7 +20,7 @@ def _write_config(tmp_path: Path, output_path: str | None = None) -> Path:
         "sources": {
             "firefox": {"enabled": True, "paths": [str(tmp_path / "src/*/persdict.dat")]},
             "codebook": {"enabled": False, "paths": []},
-            "markdownrs": {"enabled": False, "paths": []},
+            "joto": {"enabled": False, "paths": []},
             "opencode": {"enabled": False, "paths": []},
             "obsidian": {"enabled": False, "paths": []},
             "libreoffice": {"enabled": False, "paths": []},

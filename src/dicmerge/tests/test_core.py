@@ -91,7 +91,7 @@ def _make_config(tmp_path: Path, output_pattern: str | None = None) -> tuple[Pat
                 "paths": [str(src / "firefox/*/persdict.dat")],
             },
             "codebook": {"enabled": False, "paths": []},
-            "markdownrs": {"enabled": False, "paths": []},
+            "joto": {"enabled": False, "paths": []},
             "opencode": {"enabled": False, "paths": []},
             "obsidian": {"enabled": False, "paths": []},
             "libreoffice": {"enabled": False, "paths": []},

@@ -19,6 +19,7 @@ _APP_PROCESSES: dict[str, tuple[str, str]] = {
     "libreoffice": ("-x", "soffice.bin"),
     "gedit": ("-x", "gedit"),
     "obsidian": ("-x", "obsidian"),
+    "joto": ("-x", "joto"),
     # The desktop app runs as a generic electron process; match its profile flag
     # (the CLI runs from the same directory but owns no dictionary).
     "opencode": ("-f", r"--user-data-dir=.*ai\.opencode\.desktop"),
