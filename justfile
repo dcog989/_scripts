@@ -92,6 +92,11 @@ init:
     cd {{ dir }} && uv sync --all-groups --locked
 
 #----------------------------------------------------------------------
+# Install the `dicmerge` command with uv; re-running replaces the existing install.
+install:
+    cd {{ dir }} && uv tool install --force .
+
+#----------------------------------------------------------------------
 # Ruff lint (dicmerge and music) and mypy types.
 lint:
     cd {{ dir }} && uv run --locked ruff check src tests ../music

@@ -7,7 +7,7 @@ Part of the [`_scripts`](../../README.md) collection.
 ## Install
 
 ```sh
-uv tool install ./src/dicmerge    # from the repository root
+just install    # from the repository root
 ```
 
 ## Usage
@@ -57,19 +57,18 @@ Chromium-based dictionaries (Obsidian, OpenCode) end with a `checksum_v1 = <md5>
 
 ## Development
 
-Run from this directory:
+Recipes live at the repository root; `just` finds them from this directory.
 
 ```sh
-just init                    # Create/refresh the dev environment
-uv tool upgrade --all        # global uv-installed tools
-uv tool upgrade dicmerge     # just dicmerge
-just update && uv sync       # this project's Python deps (run in src/dicmerge)
-just run                     # Run from source
-just lint                    # Lint
-just format .                # Format
-just lint                    # Type check
-just test                    # Test
-uv clean                     # Clean build artifacts
+just init       # Create/refresh the dev environment
+just check      # Everything CI runs: lint, format check, tests, build
+just format     # Apply ruff formatting and `just --fmt`
+just build      # Wheel and sdist into dist/
+just run        # Run from source
+just update     # Refresh the lockfile
+just install    # Install the `dicmerge` command
+
+just clean      # Remove build, coverage and tool artifacts
 ```
 
 ## License

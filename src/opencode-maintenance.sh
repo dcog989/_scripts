@@ -279,7 +279,7 @@ done
 for pair in "session directory" "session_v2 directory" "project worktree" "project_directory directory" "worktree directory" "automation directory"; do
   read -r table column <<<"$pair"
   # columns come and go between OpenCode versions; skip a pair that no longer exists
-  sqlite3 "$DB" "SELECT 1 FROM pragma_table_info('$table') WHERE name='$column';" | grep -qx 1 || continue
+  grep -qx 1 < <(sqlite3 "$DB" "SELECT 1 FROM pragma_table_info('$table') WHERE name='$column';") || continue
   sqlite3 "$DB" "SELECT DISTINCT $column FROM $table WHERE $column IS NOT NULL AND $column<>'';" |
     while IFS= read -r d; do
       [ -n "$d" ] || continue

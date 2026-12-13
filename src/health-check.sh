@@ -125,7 +125,7 @@ build_ignore_re() {
       line="${line%%#*}"
       [ -n "${line//[[:space:]]/}" ] || continue
       # a bad regex breaks the whole filter, which would hide every finding
-      printf '' | grep -Eq -- "$line" 2>/dev/null
+      grep -Eq -- "$line" </dev/null 2>/dev/null
       if [ $? -gt 1 ]; then
         printf 'health-check: %s:%d: invalid regex: %s\n' "$IGNORE_FILE" "$n" "$line" >&2
         return 2
@@ -279,7 +279,7 @@ else
   scrub_bad=0
   for mp in $BTRFS_MOUNTS; do
     if out=$(run_priv btrfs scrub status -R "$mp" 2>&1); then
-      es=$(printf '%s\n' "$out" | grep -m1 -i 'Error summary' || true)
+      es=$(grep -m1 -i 'Error summary' <<<"$out" || true)
       bad=0
       [ -n "$es" ] && printf '%s' "$es" | awk '{for (i = 1; i <= NF; i++) {split($i, a, "="); if (a[2] + 0 > 0) f = 1}} END {exit !f}' && bad=1
       if [ "$bad" -eq 1 ]; then

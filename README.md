@@ -111,7 +111,7 @@ Installs a fixed set of packages: repo apps via `pacman`, AUR apps via `yay` (or
 Python package: scans custom user dictionaries from Codebook, Firefox, Thunderbird, Obsidian, LibreOffice, KDE Sonnet, Joto, OpenCode, Vim/Neovim and Gedit, deduplicates case-insensitively, and writes one sorted wordlist. Confirming a run overwrites each source with the merged list, keeping a `.dicmerge.bak` copy first; a source whose app is running is skipped, since the app would save over it.
 
 ```sh
-uv tool install ./src/dicmerge      # install the `dicmerge` command
+just install                        # install the `dicmerge` command
 dicmerge                            # preview, then ask to write output and all sources
 dicmerge --list-sources             # show discovered files
 ```
@@ -289,6 +289,7 @@ Every check goes through `just` at the repo root; `check` mirrors CI.
 | `just shell`          | `shellcheck`, `bash -n`, `fish -n` and `fish_indent --check` for every script under `src`. |
 | `just build`          | Wheel and sdist into `src/dicmerge/dist`.                                                  |
 | `just init`           | Create or refresh the dicmerge uv environment.                                             |
+| `just install`        | Install the `dicmerge` command with `uv tool install`; re-running replaces it.             |
 | `just run`            | Run dicmerge from source.                                                                  |
 | `just update`         | Refresh the dicmerge lockfile to the latest allowed versions.                              |
 | `just clean`          | Remove build, coverage and tool artifacts.                                                 |
@@ -296,7 +297,7 @@ Every check goes through `just` at the repo root; `check` mirrors CI.
 | `just workflows`      | actionlint and zizmor on `.github/workflows`.                                              |
 | `just release`        | Bump, commit, tag and push from conventional commits (`cog bump --auto`).                  |
 
-dicmerge recipes (`build`, `format`, `init`, `lint`, `run`, `test`, `update`) run inside `src/dicmerge`.
+dicmerge recipes (`build`, `format`, `init`, `install`, `lint`, `run`, `test`, `update`) run inside `src/dicmerge`.
 
 ---
 
