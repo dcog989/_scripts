@@ -39,30 +39,30 @@ STOP_INTERVAL=0.1
 # cachy-update needs --tray; start_app supplies it.
 declare -A APP_MATCH_FLAG=(
   [cliptoo]='-x'
-  [kopia - ui]='-f'
-  [cachy - update]='-f'
+  [kopia-ui]='-f'
+  [cachy-update]='-f'
 )
 declare -A APP_MATCH_PATTERN=(
   [cliptoo]='cliptoo'
   # matches both the locally built (~/.local/opt/KopiaUI) and packaged (/opt/KopiaUI) install
-  [kopia - ui]='/opt/KopiaUI/'
-  [cachy - update]='/usr/lib/arch-update/arch-update-tray'
+  [kopia-ui]='/opt/KopiaUI/'
+  [cachy-update]='/usr/lib/arch-update/arch-update-tray'
 )
 declare -A APP_COMMAND=(
   [cliptoo]='/usr/local/bin/cliptoo'
-  [cachy - update]='/usr/bin/cachy-update'
+  [cachy-update]='/usr/bin/cachy-update'
 )
 # .desktop id used for the app-<id>-<pid>.scope name; libksysguard maps that
 # prefix back to the .desktop file for the name and icon in System Monitor.
 declare -A APP_DESKTOP_ID=(
   [cliptoo]='cliptoo'
-  [kopia - ui]='kopia-ui'
-  [cachy - update]='arch-update-tray'
+  [kopia-ui]='kopia-ui'
+  [cachy-update]='arch-update-tray'
 )
 # Prefer the locally built KopiaUI; fall back to the packaged install.
 KOPIA_UI_BIN="$USER_HOME/.local/opt/KopiaUI/kopia-ui"
 [ -x "$KOPIA_UI_BIN" ] || KOPIA_UI_BIN='/opt/KopiaUI/kopia-ui'
-APP_COMMAND[kopia - ui]="$KOPIA_UI_BIN"
+APP_COMMAND[kopia-ui]="$KOPIA_UI_BIN"
 
 APPS=(cliptoo kopia-ui cachy-update)
 
@@ -256,22 +256,14 @@ start_app() {
   register_app_scope "$1" "$pid"
 }
 
-# current_mode - print the active DP-1 mode (e.g. 3840x2160@120), or nothing.
-# The refresh rate keeps its decimals (119.88) so `off` selects the same mode,
-# not a near neighbour listed with a whole-number rate.
+# current_mode - print the active DP-1 mode ID, or nothing.
+# The ID selects the exact mode; matching by name cannot distinguish modes
+# whose rounded names collide (e.g. 120.00 and 119.88).
 current_mode() {
-  kscreen-doctor -o 2>/dev/null |
-    sed 's/\x1b\[[0-9;]*m//g' |
-    awk -v out="$OUTPUT" '
-            /^Output:/ { inblock = ($0 ~ (" " out " ")) }
-            inblock && match($0, /[0-9]+x[0-9]+@[0-9.]+\*/) {
-                tok = substr($0, RSTART, RLENGTH - 1)
-                split(tok, parts, "@")
-                sub(/\.0+$/, "", parts[2])
-                printf "%s@%s\n", parts[1], parts[2]
-                exit
-            }
-        ' || true
+  kscreen-doctor -j 2>/dev/null |
+    jq -r --arg out "$OUTPUT" '
+            .outputs[] | select(.name == $out) | .currentModeId
+        ' 2>/dev/null || true
 }
 
 # set_mode <WxH@R> - switch DP-1 to a mode; return non-zero on failure.
@@ -310,7 +302,7 @@ activate() {
   chown_to_user "$file"
 
   # After the stops: a modeset under a running Chromium kills its GPU process.
-  set_mode "$MODE_GAME" || true
+  set_mode "$MODE_GAME" || return 1
 }
 
 deactivate() {
@@ -333,7 +325,7 @@ deactivate() {
     log "restored $OUTPUT mode $mode"
   else
     log "could not restore mode '${mode:-unset}'; using fallback $MODE_IDLE"
-    set_mode "$MODE_IDLE" || true
+    set_mode "$MODE_IDLE" || failed=1
   fi
 
   while IFS= read -r line; do
