@@ -3,6 +3,27 @@
 Version history of notable project changes, using [conventional commits](https://www.conventionalcommits.org/):
 
 - - -
+## v0.5.0 - 2026-12-26
+#### Features
+- (**dicmerge**) add just install recipe and document the just-only workflow - (303c976) - dcog989
+- (**dicmerge**) rename markdownrs source to joto - (37f086f) - dcog989
+- (**scripts**) add sysdr plugin front end with whitelist and tests - (29a6fba) - dcog989
+#### Bug Fixes
+- (**dicmerge**) stop prompting to write when the newest snapshot is unchanged - (f29c306) - dcog989
+- (**lact-gaming**) correct app keys, record mode IDs, propagate modeset failures - (daa908b) - dcog989
+- (**scripts**) format existing shell files and quote hyphenated array keys - (9970c9d) - dcog989
+- (**scripts**) move format-check-py out of the synced format.just - (4d00061) - dcog989
+#### Miscellaneous Chores
+- (**deps**) bump taiki-e/install-action from 2.91.2 to 2.91.7 - (d5e884e) - dependabot[bot]
+- (**deps**) bump taiki-e/install-action from 2.90.17 to 2.91.2 - (057ef0e) - dependabot[bot]
+- (**deps**) bump taiki-e/install-action from 2.90.12 to 2.90.17 - (5b29a72) - dependabot[bot]
+- (**deps**) bump astral-sh/setup-uv from 10.4.1 to 10.4.2 - (737c7ff) - dependabot[bot]
+- updates - (b57f0e8) - dcog989
+- updates - (2f8ec60) - dcog989
+- exclude .copier-answers.yml from yamlfmt - (843761d) - dcog989
+
+- - -
+
 ## v0.4.4 - 2026-12-05
 #### Bug Fixes
 - (**scripts**) narrow dicmerge CI format check to ruff - (85c0b7e) - dcog989
