@@ -39,30 +39,30 @@ STOP_INTERVAL=0.1
 # cachy-update needs --tray; start_app supplies it.
 declare -A APP_MATCH_FLAG=(
   [cliptoo]='-x'
-  [kopia-ui]='-f'
-  [cachy-update]='-f'
+  ['kopia-ui']='-f'
+  ['cachy-update']='-f'
 )
 declare -A APP_MATCH_PATTERN=(
   [cliptoo]='cliptoo'
   # matches both the locally built (~/.local/opt/KopiaUI) and packaged (/opt/KopiaUI) install
-  [kopia-ui]='/opt/KopiaUI/'
-  [cachy-update]='/usr/lib/arch-update/arch-update-tray'
+  ['kopia-ui']='/opt/KopiaUI/'
+  ['cachy-update']='/usr/lib/arch-update/arch-update-tray'
 )
 declare -A APP_COMMAND=(
   [cliptoo]='/usr/local/bin/cliptoo'
-  [cachy-update]='/usr/bin/cachy-update'
+  ['cachy-update']='/usr/bin/cachy-update'
 )
 # .desktop id used for the app-<id>-<pid>.scope name; libksysguard maps that
 # prefix back to the .desktop file for the name and icon in System Monitor.
 declare -A APP_DESKTOP_ID=(
   [cliptoo]='cliptoo'
-  [kopia-ui]='kopia-ui'
-  [cachy-update]='arch-update-tray'
+  ['kopia-ui']='kopia-ui'
+  ['cachy-update']='arch-update-tray'
 )
 # Prefer the locally built KopiaUI; fall back to the packaged install.
 KOPIA_UI_BIN="$USER_HOME/.local/opt/KopiaUI/kopia-ui"
 [ -x "$KOPIA_UI_BIN" ] || KOPIA_UI_BIN='/opt/KopiaUI/kopia-ui'
-APP_COMMAND[kopia-ui]="$KOPIA_UI_BIN"
+APP_COMMAND['kopia-ui']="$KOPIA_UI_BIN"
 
 APPS=(cliptoo kopia-ui cachy-update)
 
