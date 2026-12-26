@@ -21,14 +21,52 @@ function last-installed --description 'Colourised tail of pacman transactions wi
     # would install from (CachyOS v3 rebuilds win over the Arch upstream).
     set -l repo_tmp
     set -l repo_file
+    set -l arch_tmp
+    set -l arch_file
     if command -q pacman
         set repo_tmp (mktemp)
         pacman -Sl 2>/dev/null | awk '{print $1, $2}' >$repo_tmp
         test -s "$repo_tmp"; and set repo_file $repo_tmp
+
+        # Packages whose architecture is "any" do not live under the repo's
+        # native architecture path on packages.cachyos.org.
+        set -l pkgs (awk -v count=$count '
+        $3 ~ /^(installed|upgraded|reinstalled)$/ {
+            name[cnt % count] = $4
+            cnt++
+        }
+        END {
+            start = (cnt > count) ? cnt - count : 0
+            for (i = start; i < cnt; i++) {
+                p = name[i % count]
+                if (!(p in seen)) { seen[p] = 1; print p }
+            }
+        }
+        ' $log)
+        if test (count $pkgs) -gt 0
+            set -l targets (printf '%s\n' $pkgs | awk -v repo_file="$repo_tmp" '
+            BEGIN {
+                while ((getline line < repo_file) > 0) {
+                    split(line, f, " ")
+                    if (!(f[2] in repo)) repo[f[2]] = f[1]
+                }
+                close(repo_file)
+            }
+            $1 in repo { print repo[$1] "/" $1 }
+            ')
+            if test (count $targets) -gt 0
+                set arch_tmp (mktemp)
+                pacman -Si $targets 2>/dev/null | awk '
+                /^Name[[:space:]]*:/ { name = $3 }
+                /^Architecture[[:space:]]*:/ { if (name != "") print name, $3; name = "" }
+                ' >$arch_tmp
+                test -s "$arch_tmp"; and set arch_file $arch_tmp
+            end
+        end
     end
 
     set -l base https://packages.cachyos.org/package/
-    awk -v count=$count -v repo_file="$repo_file" -v base="$base" '
+    awk -v count=$count -v repo_file="$repo_file" -v arch_file="$arch_file" -v base="$base" '
     function repo_arch(r) {
         if (r ~ /-v3$/)     return "x86_64_v3"
         if (r ~ /-v4$/)     return "x86_64_v4"
@@ -64,6 +102,13 @@ function last-installed --description 'Colourised tail of pacman transactions wi
                 repo_arch_of[f[2]] = repo_arch(f[1])
             }
             close(repo_file)
+        }
+        if (arch_file != "") {
+            while ((getline line < arch_file) > 0) {
+                split(line, f, " ")
+                pkg_arch[f[1]] = f[2]
+            }
+            close(arch_file)
         }
     }
 
@@ -137,7 +182,8 @@ function last-installed --description 'Colourised tail of pacman transactions wi
         if (repo_file != "" && !($4 in repo)) body = body " " pink "*AUR" rst
         pad = (24 > length($4)) ? sprintf("%" (24 - length($4)) "s", "") : ""
         if ($4 in repo) {
-            url = base repo_name[$4] "/" repo_arch_of[$4] "/" $4
+            arch = ($4 in pkg_arch) ? pkg_arch[$4] : repo_arch_of[$4]
+            url = base repo_name[$4] "/" arch "/" $4
             cell = namecol e "]8;;" url e bs $4 e "]8;;" e bs pad rst
         } else cell = namecol $4 pad rst
         buf[cnt % count] = dim substr($1, 2, 10) " " substr($1, 13, 5) rst "  " \
@@ -152,5 +198,6 @@ function last-installed --description 'Colourised tail of pacman transactions wi
     ' $log
     set -l rc $status
     test -n "$repo_tmp"; and rm -f $repo_tmp
+    test -n "$arch_tmp"; and rm -f $arch_tmp
     return $rc
 end
