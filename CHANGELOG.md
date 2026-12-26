@@ -3,6 +3,12 @@
 Version history of notable project changes, using [conventional commits](https://www.conventionalcommits.org/):
 
 - - -
+## v0.5.1 - 2026-12-26
+#### Bug Fixes
+- (**last-installed**) use package architecture in CachyOS links - (ba0a695) - dcog989
+
+- - -
+
 ## v0.5.0 - 2026-12-26
 #### Features
 - (**dicmerge**) add just install recipe and document the just-only workflow - (303c976) - dcog989
