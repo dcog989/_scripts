@@ -5,7 +5,7 @@
 # nothing. Never touches the user's database.
 set -euo pipefail
 
-script=$(cd "$(dirname "$0")/.." && pwd)/opencode-maintenance.sh
+script=$(cd "$(dirname "$0")/../backends" && pwd)/opencode-maintenance.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -115,5 +115,55 @@ check "$db2" "SELECT count(*) FROM session_v2 WHERE id = 's-off'" 1 "session und
 mkdir -p "$work/offline"
 run_maintenance "$oc2" "$state2" "$work/offline" "$work/run3.log"
 check "$db2" "SELECT count(*) FROM session_v2 WHERE id = 's-off'" 0 "session pruned once the root is back"
+
+# --- dry run exits 1 when cleanup is pending, without changing state --------
+oc3="$work/oc3"
+state3="$work/state3"
+db3="$oc3/opencode.db"
+mkdir -p "$oc3" "$state3"
+new_db "$db3"
+sqlite3 "$db3" <<SQL
+INSERT INTO project (id, worktree) VALUES ('p-gone', '$work/roots/live/gone');
+INSERT INTO session_v2 (id, project_id, directory, time_updated) VALUES
+  ('s-gone', 'p-gone', '$work/roots/live/gone', 0);
+SQL
+set +e
+ROOTS="$work/roots" OC_DIR="$oc3" OC_STATE="$state3" SNAP_DIR="$state3/snap" \
+  BACKUP=0 DEAD_GRACE_DAYS=0 SESSION_MAX_AGE_DAYS=0 DO_VACUUM=0 LOG_MAX_MB=0 \
+  DRY_RUN=1 PATH="$work/bin:$PATH" \
+  bash "$script" >"$work/run4.log" 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 1 ]; then
+  printf 'FAIL: dry run with pending cleanup exited %s, expected 1\n' "$rc" >&2
+  cat "$work/run4.log" >&2
+  exit 1
+fi
+check "$db3" "SELECT count(*) FROM session_v2 WHERE id = 's-gone'" 1 "dry run leaves rows untouched"
+[ ! -e "$state3/maintenance/dead_paths.tsv" ] || {
+  printf 'FAIL: dry run wrote the dead-path state file\n' >&2
+  exit 1
+}
+
+# --- dry run exits 0 when there is nothing to do -----------------------------
+oc4="$work/oc4"
+state4="$work/state4"
+db4="$oc4/opencode.db"
+mkdir -p "$oc4" "$state4"
+new_db "$db4"
+now_ms=$(($(date +%s) * 1000))
+sqlite3 "$db4" <<SQL
+INSERT INTO project (id, worktree) VALUES ('p-live', '$work/roots/live');
+INSERT INTO session_v2 (id, project_id, directory, time_updated) VALUES
+  ('s-live', 'p-live', '$work/roots/live', $now_ms);
+SQL
+if ! ROOTS="$work/roots" OC_DIR="$oc4" OC_STATE="$state4" SNAP_DIR="$state4/snap" \
+  BACKUP=0 DEAD_GRACE_DAYS=0 SESSION_MAX_AGE_DAYS=0 DO_VACUUM=0 LOG_MAX_MB=0 \
+  DRY_RUN=1 PATH="$work/bin:$PATH" \
+  bash "$script" >"$work/run5.log" 2>&1; then
+  printf 'FAIL: clean dry run exited non-zero\n' >&2
+  cat "$work/run5.log" >&2
+  exit 1
+fi
 
 printf 'ok: opencode-maintenance behaviour\n'

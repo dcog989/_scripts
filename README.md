@@ -4,22 +4,19 @@ A collection of scripts for maintaining Arch/CachyOS, pacman/AUR/git repositorie
 
 ## Contents
 
-| Script                                                 | Type           | Purpose                                                                     |
-| ------------------------------------------------------ | -------------- | --------------------------------------------------------------------------- |
-| [`src/big-files.fish`](#big-files)                     | fish function  | List files above a size threshold, largest first.                           |
-| [`src/dicmerge/`](#dicmerge)                           | Python package | Merge custom user dictionaries from multiple Linux apps.                    |
-| [`src/git-maintenance.fish`](#git-maintenance)         | fish function  | Optimize and report issues for every git repo under a directory tree.       |
-| [`src/health-check.sh`](#health-check)                 | shell script   | Read-only report of system-wide issues.                                     |
-| [`src/install-apps.sh`](#install-apps)                 | shell script   | Install a fixed set of repo and AUR packages.                               |
-| [`src/lact-gaming.sh`](#lact-gaming)                   | shell script   | LACT Gaming hook: switch monitor refresh rate and park/restore apps.        |
-| [`src/last-installed.fish`](#last-installed)           | fish function  | List recently installed pacman/AUR apps.                                    |
-| [`src/long-files.fish`](#long-files)                   | fish function  | List text files by line length, grouped by directory.                       |
-| [`src/music/artists-with-flac.sh`](#music)             | shell script   | List artists under `/mnt/data/Music` that contain FLAC files.               |
-| [`src/music/date-fix.py`](#music)                      | Python script  | Normalize date tags to a four-digit year.                                   |
-| [`src/music/flac-conversion.py`](#music)               | Python script  | Cap hi-res FLAC at 16-bit / 48 kHz into a separate target tree.             |
-| [`src/old-files.fish`](#old-files)                     | fish function  | List files older than a number of days. Use `-d` for directories.           |
-| [`src/opencode-maintenance.sh`](#opencode-maintenance) | shell script   | Prune OpenCode DB rows and snapshots for dead projects, and rotate its log. |
-| [`src/repository-clean.fish`](#repository-clean)       | fish function  | List then clean pacman/AUR package leftovers (orphans, caches, downloads).  |
+| Script                                       | Type           | Purpose                                                              |
+| -------------------------------------------- | -------------- | -------------------------------------------------------------------- |
+| [`src/big-files.fish`](#big-files)           | fish function  | List files above a size threshold, largest first.                    |
+| [`src/dicmerge/`](#dicmerge)                 | Python package | Merge custom user dictionaries from multiple Linux apps.             |
+| [`src/install-apps.sh`](#install-apps)       | shell script   | Install a fixed set of repo and AUR packages.                        |
+| [`src/lact-gaming.sh`](#lact-gaming)         | shell script   | LACT Gaming hook: switch monitor refresh rate and park/restore apps. |
+| [`src/last-installed.fish`](#last-installed) | fish function  | List recently installed pacman/AUR apps.                             |
+| [`src/long-files.fish`](#long-files)         | fish function  | List text files by line length, grouped by directory.                |
+| [`src/music/artists-with-flac.sh`](#music)   | shell script   | List artists under `/mnt/data/Music` that contain FLAC files.        |
+| [`src/music/date-fix.py`](#music)            | Python script  | Normalize date tags to a four-digit year.                            |
+| [`src/music/flac-conversion.py`](#music)     | Python script  | Cap hi-res FLAC at 16-bit / 48 kHz into a separate target tree.      |
+| [`src/old-files.fish`](#old-files)           | fish function  | List files older than a number of days. Use `-d` for directories.    |
+| [`src/sysdr/`](#sysdr)                       | fish function  | Report and clean system, repos, packages and OpenCode in one pass.   |
 
 ---
 
@@ -27,6 +24,14 @@ A collection of scripts for maintaining Arch/CachyOS, pacman/AUR/git repositorie
 
 ```sh
 ln -sf /path/to/src.fish ~/.config/fish/functions/   # symlink to fish functions directory
+ln -sf /path/to/src/sysdr/sysdr.fish ~/.config/fish/functions/
+```
+
+`sysdr` resolves its own `lib/` and the backends through the symlink target, so the repo checkout must stay in place. Its whitelist is optional and created separately:
+
+```sh
+mkdir -p ~/.config/sysdr
+cp /path/to/src/sysdr/whitelist.example ~/.config/sysdr/whitelist
 ```
 
 ## Install Shell Scripts
@@ -40,44 +45,37 @@ ln -sf /path/to/src ~/.local/bin/  # symlink to `PATH`. Note: extension not need
 
 ## The Scripts
 
-### repository-clean
+### sysdr
 
-Lists and cleans pacman/AUR package leftovers. Prints a report, asks for confirmation, then cleans.
+Interactive menu, one tool at a time, over the backends in `src/sysdr/backends/`:
 
-Cleans:
+- `health-check.sh` — failed units, package files, logs, Btrfs, SMART.
+- `repository-clean.fish` — orphan packages, pacman/AUR caches, stale downloads.
+- `git-maintenance.fish` — gc/repack, remote prune, tracked+ignored files.
+- `opencode-maintenance.sh` — DB rows, snapshots, log rotation, VACUUM.
 
-- **Orphans** — packages installed as dependencies that are no longer required (`pacman -Qdtq`).
-- **Package cache** — prunes `/var/cache/pacman/pkg` with `paccache -k 3`, then drops every cached version of an uninstalled package. The report previews what both steps reclaim.
-- **Stale download dirs** — removes the `download-XXXXXX` temp dirs libalpm leaks after an interrupted download. `pacman -Sc` fails with `Error reading fd 8` while they are there. Skipped while pacman runs.
-- **AUR build cache** — cleans `~/.cache/yay` or `~/.cache/paru` when an AUR helper is present. Skipped while `yay`, `paru` or `makepkg` runs.
-
-The closing summary counts what each step removed (packages, cache files, stale dirs) and how much space the caches gave back. Orphan removal uses `pacman -Rs`, so modified config files are kept as `.pacsave`.
-
-Requires `pacman`, `paccache`, `find`, `pgrep`, optionally `yay` or `paru`. One confirmation guards everything; pacman/paccache steps need `sudo`. No AUR helper: the AUR step skips with a notice. The build cache is emptied directly (every top-level entry under `~/.cache/yay`), not via `yay -Sc`, which also runs `pacman -Sc` and would break the keep-3 policy.
+Backends are plugins: each file starts with `# sysdr: section | report|clean | description`. Delete one and its menu entry, `list` row and command vanish; drop in another `.sh` (run with `bash`) or `.fish` (sourced, function named after the file called, `SYSDR_PHASE` set) and it appears.
 
 ```sh
-repository-clean
+sysdr
 ```
 
----
+### tools
 
-### git-maintenance
+| option | function  | description                                                  |
+| ------ | --------- | ------------------------------------------------------------ |
+| 1      | health    | failed units, package files, logs, Btrfs, SMART  (read-only) |
+| 2      | pkg       | orphans, pacman cache, stale downloads, AUR cache            |
+| 3      | git       | gc/repack, remote prune, tracked+ignored files               |
+| 4      | opencode  | DB rows, snapshots, log rotation, VACUUM                     |
+| w      | whitelist | edit `~/.config/sysdr/whitelist`                             |
+| q      | quit      | leave the menu                                               |
 
-Safe git maintenance for every repository under a directory tree. Never touches the working tree: no `git clean`, no reflog expiry (pinned to `never`), no `--prune=now` except under `-a`, and never deletes branches, tags, stashes or remotes.
+Each tool opens its own screen with `1 report` and, except health, `2 clean`; `b` goes back, `q` quits. Report is read-only and asks no cleanup questions; health-check may still prompt for `sudo` to run privileged checks. Clean asks once per section.
 
-Each repo reports size before/after, loose→packed object counts, pruned remote refs and the `fsck` result. The summary totals repos optimized/skipped (scanned/skipped in dry-run), space reclaimed and refs pruned, then lists every tracked+ignored file (as `repo/path`) and any repo with `fsck` errors. A dry run reports current sizes only; add `-e` to also estimate the reclaim from a read-only simulated repack, which costs about as much as the real run.
+`w` opens `~/.config/sysdr/whitelist`: a plain list, one entry per line, `#` comments. Lines starting with `~`, `/` or `.` are paths (relative paths resolve from the current directory; matching git repos are skipped, matching session paths never pruned); any other line is a health-check noise pattern and an exact package name never removed. `src/sysdr/whitelist.example` shows the shape.
 
-Tracked files listed in `.gitignore` are usually a mistake. `-u` untracks them with `git rm --cached`: file kept on disk, changes staged, not committed. Submodule gitlinks are skipped. `-n` reports them without untracking.
-
-```sh
-git-maintenance                 # optimize all repos under ~/Projects
-git-maintenance /some/dir       # optimize repos under a specific directory
-git-maintenance -b /some/dir    # same, via flag
-git-maintenance -u              # also untrack reported tracked+ignored files
-git-maintenance -n              # dry run: report stats, change nothing
-git-maintenance -n -e           # dry run plus the reclaim estimate (slow)
-git-maintenance -a              # aggressive: --aggressive --prune=now (much slower)
-```
+Without the menu: `sysdr report [SECTION...]` (exit 1 on findings) and `sysdr clean [-y] [SECTION...]`. Exit: 0 clean, 1 findings or failed section, 2 usage or backend error.
 
 ---
 
@@ -148,51 +146,6 @@ The action runs against the logged-in session owner. It defaults to `SUDO_USER`,
 
 ---
 
-### opencode-maintenance
-
-Maintenance for the OpenCode v2 database:
-
-- Backs up first: `sqlite3 .backup` piped through `gzip` to `~/Downloads/opencode-db-<date>.db.gz`, keeping the 3 newest.
-- Removes rows for project directories that no longer exist (they surface as "Failed to send prompt / Unable to retrieve session").
-- Drops the frozen legacy `session`/`message`/`part` rows migrated to `session_v2`/`session_message`, but only rows also present in `session_v2`, so no history is lost.
-- Optionally prunes sessions with no activity for a number of days.
-- Deletes `snapshot/<project-id>/` git dirs with no DB row (revert snapshots; `global` kept).
-- Rotates `~/.local/share/opencode/log/opencode.log` and its own transcript, `~/.local/state/opencode/maintenance/maintenance.log`, past `LOG_MAX_MB`.
-- Runs `VACUUM`.
-- Prints a `summary` line: rows pruned, DB size delta / reusable pages, snapshot and log bytes freed.
-
-From a terminal it prompts for backup, dead-path grace, session age and VACUUM. With no tty (cron, systemd `--user`) it runs unattended: VACUUM on, backup on, no age prune. Pinning a setting with its env var skips that prompt.
-
-A path must stay missing for `DEAD_GRACE_DAYS` (default 7) before its sessions are pruned, only paths under `ROOTS` (default `~/Projects`) count, and DB writes (backup and `VACUUM`, which needs an exclusive lock) are skipped while OpenCode runs — snapshot and log cleanup still run. Output goes to `~/.local/state/opencode/maintenance/maintenance.log` and the terminal.
-
-```sh
-opencode-maintenance                 # interactive: 4 questions, Enter = defaults
-DRY_RUN=1 opencode-maintenance       # report the full plan, change nothing, no prompts
-BACKUP=1 SESSION_MAX_AGE_DAYS=60 ASSUME_YES=1 DO_VACUUM=1 opencode-maintenance   # unattended, with backup
-```
-
-All are environment variables; none are command-line flags.
-
-| Variable               | Default                                                  | Effect                                                                                                                                                         |
-| ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BACKUP`               | prompt (`Y`); `1` when unattended or under `DRY_RUN`     | Gzipped DB backup before any write. A failed backup aborts the run.                                                                                            |
-| `BACKUP_DIR`           | `~/Downloads`                                            | Where `opencode-db-<date>.db.gz` goes.                                                                                                                         |
-| `BACKUP_KEEP`          | `3`                                                      | Newest backups kept; older ones deleted after each successful backup.                                                                                          |
-| `DEAD_GRACE_DAYS`      | prompt (`7`)                                             | Days a missing project path must stay missing before its rows are pruned. Also the minimum age of an orphan snapshot dir.                                      |
-| `SESSION_MAX_AGE_DAYS` | prompt (`60`); `0` when unattended, `60` under `DRY_RUN` | Prune sessions inactive this many days, restricted to `ROOTS`. `0` disables. Without a tty it also needs `ASSUME_YES=1`, else the prune is skipped.            |
-| `ASSUME_YES`           | `0`                                                      | `1` deletes ripe sessions without the `[y/N]` confirmation.                                                                                                    |
-| `DO_VACUUM`            | prompt (`Y`) / `1`                                       | Run `VACUUM` at the end. Needs OpenCode closed; also compacts pages freed by earlier runs.                                                                     |
-| `LOG_MAX_MB`           | `50`                                                     | Rotate `opencode.log` and `maintenance.log` above this size. `0` disables.                                                                                     |
-| `LOG_KEEP`             | `3`                                                      | `.gz` archives kept per log.                                                                                                                                   |
-| `ROOTS`                | `$HOME/Projects`                                         | Space-separated allowlist of path prefixes; sessions outside it are never pruned, by dead-path or age. Quote multiple: `ROOTS="$HOME/Projects /mnt/data/src"`. |
-| `SNAP_DIR`             | `$OC_DIR/snapshot`                                       | Revert-snapshot store; project dirs without a DB row are deleted once older than `DEAD_GRACE_DAYS`.                                                            |
-| `OC_DIR`               | `~/.local/share/opencode`                                | Base data directory; `OC_DB` and `OC_LOG` default inside it.                                                                                                   |
-| `OC_DB`, `OC_LOG`      | `$OC_DIR/opencode.db`, `$OC_DIR/log/opencode.log`        | Override the DB or log path.                                                                                                                                   |
-| `OC_STATE`             | `~/.local/state/opencode`                                | Parent of `maintenance/` (lock, dead-path state, transcript).                                                                                                  |
-| `DRY_RUN`              | `0`                                                      | `1` logs every action as `DRY RUN - would ...`, skips all prompts, and changes no DB, snapshot or log state; the transcript is still appended.                 |
-
----
-
 ### last-installed
 
 Colorized tail of `/var/log/pacman.log`. Actions are color-coded and labelled `major`, `minor`, `patch`, `build`, `pkgrel` or `epoch`; packages absent from every sync database (AUR/foreign) get a pink `*AUR` marker. Package names are linked (ctrl+click) to their relevant CachyOS package page.
@@ -250,31 +203,6 @@ old-files -d             # directories rather than files
 
 ---
 
-### health-check
-
-Read-only report of potential system-wide issues. Signal-only: a section prints only when a check finds something, known-benign log/package noise is filtered, and the exit code is non-zero when any issue group is found.
-
-- **Failed units** — failed system and user systemd units.
-- **Packaging** — `pacman -Dk` database errors, `pacman -Qkq` missing package files (expected runtime paths filtered), `pacman -Qtdq` true orphans, and `paccheck --md5sum --files --quiet` when `pacutils` is installed.
-- **Logs** — non-kernel priority-`err` journal lines for this boot, kernel-only `err` lines, and `dmesg --level=err,warn`.
-- **Btrfs** — `device stats` error counters and `scrub status -R` per detected filesystem.
-- **SMART** — health verdict plus critical attributes per detected disk.
-
-Privileged checks (Btrfs, SMART, `dmesg`) run through `sudo` when available and count as skipped otherwise, so the report still runs unprivileged.
-
-```sh
-./src/health-check.sh              # full report (only findings shown)
-./src/health-check.sh -q           # skip the paccheck integrity sweep
-./src/health-check.sh -v           # verbose: raw output, no noise filter
-./src/health-check.sh --no-sudo    # skip privileged checks (no effect as root)
-```
-
-Suppressed patterns are extended regexes: built-in defaults plus any lines in `~/.config/health-check/ignore` (override with `HEALTH_CHECK_IGNORE`). Use `-v` to see unfiltered output before adding a pattern. An invalid regex aborts the run with exit 2 and names the offending line, instead of filtering every finding away.
-
-Requires `systemctl`, `journalctl`, `pacman`. Optional: `paccheck` (pacutils), `btrfs-progs`, `smartmontools`. Btrfs mounts and block devices are auto-detected; override with `BTRFS_MOUNTS` / `SMART_DEVICES`. `MAX_LINES` (default 25) caps lines shown per findings list.
-
----
-
 ## Dev
 
 Every check goes through `just` at the repo root; `check` mirrors CI.
@@ -285,7 +213,7 @@ Every check goes through `just` at the repo root; `check` mirrors CI.
 | `just lint`           | ruff (dicmerge and `src/music`) plus mypy.                                                 |
 | `just format`         | Apply ruff formatting and `just --fmt`; `format-check` reports without writing.            |
 | `just test`           | dicmerge pytest suite.                                                                     |
-| `just test-scripts`   | Behaviour tests for the shell scripts (`src/tests/`).                                      |
+| `just test-scripts`   | Behaviour tests for the shell scripts (`src/sysdr/tests/`).                                |
 | `just shell`          | `shellcheck`, `bash -n`, `fish -n` and `fish_indent --check` for every script under `src`. |
 | `just build`          | Wheel and sdist into `src/dicmerge/dist`.                                                  |
 | `just init`           | Create or refresh the dicmerge uv environment.                                             |

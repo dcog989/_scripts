@@ -1,3 +1,4 @@
+# sysdr: git | clean | gc/repack, remote prune, tracked+ignored files
 # Safe git maintenance for every repo under a directory tree.
 #
 # It never touches the working tree, uses no `git clean`, and never deletes
@@ -22,6 +23,11 @@
 #   git-maintenance -n -e           # dry run plus the reclaim estimate (slow)
 #   git-maintenance -a              # aggressive: adds --aggressive --prune=now
 #                                   # (much slower; drops the recovery grace period)
+#   git-maintenance -x '<glob>'     # skip repos matching glob (repeatable);
+#                                   # matched against the absolute repo path and
+#                                   # the path relative to the base
+#
+# Exit: 0 nothing to report, 1 dry run found tracked+ignored files, 2 usage.
 #
 # Each repo reports: size before -> after (reclaimed), loose -> packed object
 # counts, stale remote refs pruned, and the fsck result. The summary totals
@@ -45,7 +51,7 @@ function __gm_human --description 'format a KiB value as human-readable'
 end
 
 function git-maintenance --description 'Safely optimize all git repos under a directory'
-    argparse n/dry-run u/untrack 'b/base=' a/aggressive e/estimate -- $argv; or return 2
+    argparse n/dry-run u/untrack 'b/base=' a/aggressive e/estimate 'x/exclude=+' -- $argv; or return 2
 
     set -l base $HOME/Projects
     test -n "$_flag_base"; and set base "$_flag_base"
@@ -54,6 +60,7 @@ function git-maintenance --description 'Safely optimize all git repos under a di
     set -l aggressive $_flag_aggressive
     set -l untrack $_flag_untrack
     set -l estimate $_flag_estimate
+    set -l excludes $_flag_exclude
 
     if not test -d "$base"
         echo "git-maintenance: not a directory: $base" >&2
@@ -88,6 +95,7 @@ function git-maintenance --description 'Safely optimize all git repos under a di
     set -l total 0
     set -l optimized 0
     set -l skipped 0
+    set -l excluded 0
     set -l reclaimed_kb 0
     set -l reclaimable_kb 0
     set -l flagged_repos
@@ -99,6 +107,21 @@ function git-maintenance --description 'Safely optimize all git repos under a di
     for gitdir in (find "$base" -name .git -prune -print 2>/dev/null | sort)
         set -l repo (dirname "$gitdir")
         set -l name (string replace "$base/" '' "$repo")
+
+        # Whitelisted repo: skipped before any git call. Patterns match the
+        # absolute path and the path relative to the base.
+        set -l whitelisted 0
+        for glob in $excludes
+            set -l pat (string replace -r '^~(?=/|$)' $HOME -- $glob)
+            if string match -q -- $pat $repo; or string match -q -- $pat $name
+                set whitelisted 1
+                break
+            end
+        end
+        if test $whitelisted -eq 1
+            set excluded (math $excluded + 1)
+            continue
+        end
 
         # Resolve the shared object store so linked worktrees/submodules run once.
         set -l common_raw (git -C "$repo" rev-parse --git-common-dir 2>/dev/null)
@@ -266,7 +289,7 @@ function git-maintenance --description 'Safely optimize all git repos under a di
         test -n "$estimate"; and set tail $dim"reclaimable (est.): "$off$gold(__gm_human $reclaimable_kb)$off
     end
     echo
-    echo $green"$counted: "$off$optimized"   "$gold"skipped: "$off$skipped"   "$dim"discovered: "$off$total"   "$tail
+    echo $green"$counted: "$off$optimized"   "$gold"skipped: "$off$skipped"   "$dim"excluded: "$off$excluded"   "$dim"discovered: "$off$total"   "$tail
     test $pruned_total -gt 0; and echo $dim"remote refs pruned: "$off$gold$pruned_total$off
 
     set -l untrack_state "left tracked; pass -u to untrack"
@@ -286,5 +309,10 @@ function git-maintenance --description 'Safely optimize all git repos under a di
         for r in $fsck_error_repos
             echo $dim"    "$r$off
         end
+    end
+
+    # Machine-readable signal for `sysdr report`.
+    if test -n "$dry_run"; and test (count $flagged_files) -gt 0
+        return 1
     end
 end

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
+# sysdr: opencode | clean | DB rows, snapshots, log rotation, VACUUM
 # opencode-maintenance.sh - periodic maintenance for OpenCode
 #
-# `DRY_RUN=1 bash ~/Projects/_scripts/src/opencode-maintenance.sh`
-# `bash ~/Projects/_scripts/src/opencode-maintenance.sh`
+# `DRY_RUN=1 bash ~/Projects/_scripts/src/sysdr/backends/opencode-maintenance.sh`
+# `bash ~/Projects/_scripts/src/sysdr/backends/opencode-maintenance.sh`
 #
 #  1. Prune OpenCode SQLite rows whose project directory no longer exists
 #     (prevents "Failed to send prompt / Unable to retrieve session").
@@ -39,8 +40,9 @@
 #   DO_VACUUM=1         VACUUM the DB each run (0 = skip; needs OpenCode closed)
 #   ROOTS=...           space-separated whitelist of path roots; dead-path and
 #                       age pruning both ignore sessions outside it
+#   EXCLUDES=...        space-separated paths never pruned, even inside ROOTS
 #   SNAP_DIR=...        snapshot store (default $OC_DIR/snapshot)
-#   DRY_RUN=1           report only, never prompts
+#   DRY_RUN=1           report only, never prompts; exits 1 when cleanup is pending
 set -euo pipefail
 umask 077 # the DB is 0600; keep the backup and state files private too
 
@@ -65,6 +67,7 @@ BACKUP_DIR="${BACKUP_DIR:-$HOME/Downloads}"
 BACKUP_KEEP="${BACKUP_KEEP:-3}"
 DRY_RUN="${DRY_RUN:-0}"
 read -ra ROOTS <<<"${ROOTS:-$HOME/Projects}"
+read -ra EXCLUDES <<<"${EXCLUDES:-}"
 
 mkdir -p "$STATE_DIR"
 
@@ -106,6 +109,7 @@ dry() { _emit "$C_DRY$*"; }   # dry-run plan: would have done this
 
 # This transcript only grows a line or two per run, but it is still unbounded;
 # cap it with the same thresholds as opencode's own log.
+findings=0
 maint_mb=0
 if [ "$LOG_MAX_MB" -gt 0 ] && [ -f "$MAINT_LOG" ]; then
   maint_mb=$(($(stat -c %s "$MAINT_LOG") / 1048576))
@@ -113,6 +117,7 @@ fi
 if [ "$maint_mb" -gt 0 ] && [ "$maint_mb" -ge "$LOG_MAX_MB" ]; then
   if [ "$DRY_RUN" = "1" ]; then
     dry "DRY RUN - would rotate maintenance log (${maint_mb}MB >= ${LOG_MAX_MB}MB)"
+    findings=1
   else
     rotate_log "$MAINT_LOG" "$LOG_KEEP"
     ok "rotated maintenance log (${maint_mb}MB) -> $(basename "$MAINT_LOG").1.gz"
@@ -185,13 +190,27 @@ oc_running() {
   pgrep -f '(^|/)(opencode|opencode-cli)( |$)|opencode-desktop|ai\.opencode\.desktop' >/dev/null
 }
 
+is_excluded() {
+  local p="$1" e
+  for e in "${EXCLUDES[@]}"; do
+    [ -n "$e" ] || continue
+    case "$p" in "$e" | "$e"/*) return 0 ;; esac
+  done
+  return 1
+}
+
 # A root that is not mounted says nothing about whether its paths still exist,
 # so its paths never count as dead.
 under_roots() {
   local p="$1" r
   for r in "${ROOTS[@]}"; do
     [ -d "$r" ] || continue
-    case "$p" in "$r" | "$r"/*) return 0 ;; esac
+    case "$p" in
+    "$r" | "$r"/*)
+      is_excluded "$p" && return 1
+      return 0
+      ;;
+    esac
   done
   return 1
 }
@@ -234,6 +253,7 @@ if [ "$LOG_MAX_MB" -gt 0 ] && [ -f "$LOG" ]; then
   if [ "$size_mb" -ge "$LOG_MAX_MB" ]; then
     if [ "$DRY_RUN" = "1" ]; then
       dry "DRY RUN - would rotate log (${size_mb}MB >= ${LOG_MAX_MB}MB)"
+      findings=1
     else
       log_bytes=$((size_mb * 1048576))
       rotate_log "$LOG" "$LOG_KEEP"
@@ -307,6 +327,7 @@ if [ "$DRY_RUN" = "1" ]; then
   if [ -s "$tmp" ]; then
     dry "DRY RUN - missing paths under ROOTS (grace ${DEAD_GRACE_DAYS}d before any is pruned):"
     sed 's/^/  /' "$tmp"
+    findings=1
   fi
 else
   mv "$newstate" "$STATE_FILE"
@@ -319,6 +340,9 @@ else
   : >"$ripe"
 fi
 log "dead candidates: $(wc -l <"$tmp"), ripe: $(wc -l <"$ripe") (grace ${DEAD_GRACE_DAYS}d)"
+if [ "$DRY_RUN" = "1" ] && [ -s "$ripe" ]; then
+  findings=1
+fi
 
 # the dry-run branch only prints, so it may run while OpenCode is open
 if [ -s "$ripe" ] && { [ "$DRY_RUN" = 1 ] || [ "$skip_db" = 0 ]; }; then
@@ -389,6 +413,7 @@ if [ "$skip_db" = 0 ]; then
     if [ "$n_mirror" -gt 0 ]; then
       if [ "$DRY_RUN" = "1" ]; then
         dry "DRY RUN - would drop $n_mirror legacy session rows mirrored in session_v2"
+        findings=1
       else
         # message/part are V1 tables with no FK, so their rows are dropped by
         # explicit statement (before the session row, which the subqueries read).
@@ -416,11 +441,14 @@ fi
 # Only sessions whose directory is under ROOTS are eligible, matching the
 # allowlist used for dead-path pruning.
 age_prune() { # age_prune <count|delete> <cutoff_ms>
-  python3 - "$DB" "$1" "$2" "${ROOTS[@]}" <<'PY'
+  python3 - "$DB" "$1" "$2" "${ROOTS[@]}" -- "${EXCLUDES[@]}" <<'PY'
 import sqlite3, sys
 
 db, mode, cutoff = sys.argv[1], sys.argv[2], int(sys.argv[3])
-roots = sys.argv[4:]
+args = sys.argv[4:]
+sep = args.index("--") if "--" in args else len(args)
+roots = [r for r in args[:sep] if r]
+excludes = [e for e in args[sep + 1 :] if e]
 
 con = sqlite3.connect(db)
 have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -439,6 +467,10 @@ if roots:
     where.append("(" + " OR ".join("directory = ? OR directory LIKE ?" for _ in roots) + ")")
     for r in roots:
         params.extend((r, r.rstrip("/") + "/%"))
+if excludes:
+    where.append("NOT (" + " OR ".join("directory = ? OR directory LIKE ?" for _ in excludes) + ")")
+    for e in excludes:
+        params.extend((e, e.rstrip("/") + "/%"))
 where_sql = " AND ".join(where)
 
 if mode == "count":
@@ -474,6 +506,7 @@ if [ "$skip_db" = 0 ] && [ "${SESSION_MAX_AGE_DAYS:-0}" -gt 0 ] 2>/dev/null && c
   if [ "$n_old" -gt 0 ]; then
     if [ "$DRY_RUN" = "1" ]; then
       dry "DRY RUN - would prune $n_old sessions older than ${age_days}d"
+      findings=1
     else
       proceed=1
       if [ "$ASSUME_YES" != "1" ]; then
@@ -543,6 +576,7 @@ PY
   )
   if [ "$DRY_RUN" = "1" ]; then
     dry "DRY RUN - would sweep orphan rows: $sweep"
+    [ "$sweep" = "none" ] || findings=1
   else
     ok "orphan sweep: $sweep"
   fi
@@ -595,6 +629,7 @@ else
     if [ "$DRY_RUN" = "1" ]; then
       dry "DRY RUN - would delete $(wc -l <"$orphans") orphan snapshot dirs ($(hr "$snap_bytes")):"
       sed 's/^/  /' "$orphans"
+      findings=1
     else
       while IFS= read -r d; do rm -rf -- "$d"; done <"$orphans"
       ok "deleted $(wc -l <"$orphans") orphan snapshot dirs ($(hr "$snap_bytes"))"
@@ -611,3 +646,6 @@ db_saved=$((db_size_before - db_size_after))
 # the only reclaimed DB space; report the freelist separately.
 total_freed=$((db_saved + snap_bytes + log_bytes))
 ok "summary: db $(hr "$db_size_before") -> $(hr "$db_size_after") (file saved $(hr "$db_saved"), reusable $(hr "$db_reclaim")); snapshots $(hr "$snap_bytes"); log $(hr "$log_bytes"); total reclaimed $(hr "$total_freed")"
+
+[ "$DRY_RUN" = "1" ] && [ "$findings" = "1" ] && exit 1
+exit 0

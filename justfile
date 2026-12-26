@@ -124,7 +124,9 @@ shell:
 #----------------------------------------------------------------------
 # Run the behaviour tests for the shell scripts.
 test-scripts:
-    bash src/tests/opencode-maintenance.test.sh
+    bash src/sysdr/tests/opencode-maintenance.test.sh
+    bash src/sysdr/tests/config.test.sh
+    bash src/sysdr/tests/sysdr.test.sh
 
 #----------------------------------------------------------------------
 # Run the dicmerge test suite.

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# sysdr: health | report | failed units, package files, logs, Btrfs, SMART
 # health-check.sh - report potential system-wide issues.
 #
 # Read-only health report. By default only sections with findings are printed;

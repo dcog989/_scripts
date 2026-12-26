@@ -1,0 +1,15 @@
+# sysdr whitelist: one entry per line, blank lines and # comments ignored.
+#
+# Entries starting with ~, / or . are paths: matching git repos are skipped,
+# and session paths matching or under them are never pruned. Relative paths
+# resolve from the current directory. Wildcards (*, ?) are allowed for git
+# repos; a trailing /* means the directory itself.
+#
+# Any other line is a health-check noise pattern and an exact package name
+# that is never removed.
+#
+# Examples:
+# ~/Projects/scratch/*
+# /mnt/data/archive
+# linux-cachyos
+# amdgpu: Overdrive is enabled

@@ -14,18 +14,19 @@
 
 ### Key Files
 
-Scripts live in `src/`, with music tooling in `src/music/`:
+Scripts live in `src/`, with music tooling in `src/music/` and the maintenance front end plus its backends in `src/sysdr/`:
 
-- `src/repository-clean.fish` — list then clean pacman/AUR package leftovers (orphans, caches, unneeded deps).
-- `src/git-maintenance.fish` — safely optimize every git repo under a directory tree; report (and, with `-u`, untrack) tracked+ignored files.
+- `src/sysdr/sysdr.fish` — interactive menu plus scriptable report/clean over self-registering backends (`# sysdr:` header); whitelist at `~/.config/sysdr/whitelist` (plain list, template `src/sysdr/whitelist.example`), tests in `src/sysdr/tests/`.
+- `src/sysdr/backends/repository-clean.fish` — list then clean pacman/AUR package leftovers (orphans, caches, unneeded deps).
+- `src/sysdr/backends/git-maintenance.fish` — safely optimize every git repo under a directory tree; report (and, with `-u`, untrack) tracked+ignored files.
 - `src/big-files.fish` — list files above a size threshold (default 5 MB), largest first.
 - `src/long-files.fish` — report text files over 400 lines, grouped by project.
 - `src/old-files.fish` — list files not touched for 90 days, or directories with `-d`.
 - `src/last-installed.fish` — colorized tail of pacman.log with version-diff highlighting.
 - `src/install-apps.sh` — install a fixed set of repo and AUR packages.
 - `src/lact-gaming.sh` — LACT Gaming hook: switch refresh rate and park/restore tray apps.
-- `src/opencode-maintenance.sh` — back up, prune (dead-path, legacy, age) and VACUUM the OpenCode DB; clean snapshot dirs; rotate its log.
-- `src/health-check.sh` — read-only report of system-wide issues (units, packages, logs, Btrfs, SMART).
+- `src/sysdr/backends/opencode-maintenance.sh` — back up, prune (dead-path, legacy, age) and VACUUM the OpenCode DB; clean snapshot dirs; rotate its log.
+- `src/sysdr/backends/health-check.sh` — read-only report of system-wide issues (units, packages, logs, Btrfs, SMART).
 - `src/music/flac-conversion.py` — scan a FLAC tree, transcode anything above 16-bit/48 kHz into a separate tree, verify the outputs.
 - `src/music/artists-with-flac.sh` — list Music artists that contain at least one FLAC.
 - `src/music/README.md` — flac-conversion workflow, defaults and caveats.

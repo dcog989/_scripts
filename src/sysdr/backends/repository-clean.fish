@@ -1,8 +1,16 @@
+# sysdr: pkg | clean | orphans, pacman cache, stale downloads, AUR cache
 # List (dry run) then clean pacman and AUR package leftovers: orphans, synced
 # package cache, stale download dirs and the AUR build cache.
 #
 # Usage:
-#   repository-clean
+#   repository-clean             # report, prompt, clean
+#   repository-clean --report    # report only: no prompt, no sudo; exit 1 when
+#                                # anything could be cleaned, 0 when nothing
+#   repository-clean --yes       # clean without the confirmation prompt
+#   repository-clean -x <pkg>    # never remove this orphan (repeatable)
+#
+# Exit: 0 clean or nothing to do, 1 report found cleanable state or the user
+# aborted, 2 usage.
 #
 # The report previews what cleanup would reclaim: cached versions beyond the
 # keep-3 prune, cached versions of uninstalled packages, stale download dirs and
@@ -21,6 +29,8 @@ function __rc_count --description 'colour a count: green when nonzero, dim when 
 end
 
 function repository-clean --description 'List then clean pacman/AUR package leftovers'
+    argparse n/report y/yes 'x/exclude=+' -- $argv; or return 2
+
     set -l sec (set_color --bold yellow)
     set -l ok (set_color green)
     set -l bad (set_color red)
@@ -45,11 +55,23 @@ function repository-clean --description 'List then clean pacman/AUR package left
     echo
     echo $sec"Orphans"$off$dim" (pacman -Qdtq)"$off
     set -l orphans (pacman -Qdtq 2>/dev/null)
+    set -l found_orphans (count $orphans)
+    if set -q _flag_exclude[1]
+        set -l remaining
+        for pkg in $orphans
+            contains -- $pkg $_flag_exclude; or set -a remaining $pkg
+        end
+        set orphans $remaining
+    end
+    set -l blocked (math $found_orphans - (count $orphans))
     if test -z "$orphans"
         echo "  "$ok"none"$off
+        test $blocked -gt 0; and echo "  "$dim"whitelisted: $blocked"$off
     else
         echo "  "$bad(count $orphans)" found"$off
+        test $blocked -gt 0; and echo "  "$dim"whitelisted: $blocked"$off
         pacman -Qdt | while read -l name ver
+            contains -- $name $orphans; or continue
             echo "    "$bad$name$off" "$dim$ver$off
         end
     end
@@ -105,13 +127,19 @@ function repository-clean --description 'List then clean pacman/AUR package left
         echo $ok"Nothing to clean."$off
         return 0
     end
+    if set -q _flag_report[1]
+        echo $sec"Cleanup would remove: "$off(string join ', ' -- $todo)
+        return 1
+    end
     echo $sec"Cleanup will remove: "$off(string join ', ' -- $todo)
 
-    echo
-    read -l ans -P "Run cleanup? [y/N] "
-    if not string match -qi 'y*' -- $ans
-        echo 'Aborted.'
-        return 1
+    if not set -q _flag_yes[1]
+        echo
+        read -l ans -P "Run cleanup? [y/N] "
+        if not string match -qi 'y*' -- $ans
+            echo 'Aborted.'
+            return 1
+        end
     end
 
     # Counters and sizes for the summary.
